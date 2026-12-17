@@ -46,17 +46,23 @@ flutter:
     - .env
 
 flutter_launcher_icons:
-  android: false
-  ios: false
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/final_bit_tool.png"
+  web:
+    generate: true
+    image_path: "assets/final_bit_tool.png"
   macos:
-    generate: false
+    generate: true
+    image_path: "assets/final_bit_tool.png"
   windows:
     generate: true
-    image_path: "assets/bit_tool_logo.png"
+    image_path: "assets/final_bit_tool.png"
     icon_size: 48
   linux:
     generate: true
-    image_path: "assets/bit_tool_logo.png"
+    image_path: "assets/final_bit_tool.png"
 flutter_native_splash:
   color: "#F4F8FD"
   image: "assets/splash_logo.png"

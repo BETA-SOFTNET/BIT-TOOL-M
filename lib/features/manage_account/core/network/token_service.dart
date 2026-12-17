@@ -219,11 +219,13 @@ class TokenService {
     await _safeWrite(key: _kEmail, value: cleanEmail);
     await _safeWrite(key: _kName, value: name);
     final token = await getAccessToken();
+    final refreshToken = await getRefreshToken();
     if (token != null && token.isNotEmpty && cleanEmail.isNotEmpty) {
       await saveAccountToRegistry(
         email: cleanEmail,
         name: name,
         accessToken: token,
+        refreshToken: refreshToken,
       );
     }
   }
@@ -255,6 +257,19 @@ class TokenService {
 
     await _safeWrite(key: _kSavedAccountsRegistry, value: jsonEncode(updated));
     print('[TOKEN SERVICE] Account $cleanEmail saved to registry. Total accounts: ${updated.length}');
+  }
+
+  /// Check if a saved session with a valid access token exists for [email]
+  static Future<bool> hasSavedSession(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isEmpty) return false;
+    final accounts = await getSavedAccountsFromRegistry();
+    final target = accounts.firstWhere(
+      (a) => a['email']?.toString().trim().toLowerCase() == cleanEmail,
+      orElse: () => {},
+    );
+    final token = target['accessToken']?.toString() ?? '';
+    return token.isNotEmpty && token != 'mock_sso_token';
   }
 
   /// Get list of all saved accounts from registry

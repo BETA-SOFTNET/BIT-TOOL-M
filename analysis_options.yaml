@@ -10,6 +10,7 @@ analyzer:
     - "manage_account_api_bundle copy/**"
     - standalone_macos_storage/**
     - bit_tool_api_module/**
+    - bnx_auth_export/**
 
 include: package:flutter_lints/flutter.yaml
 

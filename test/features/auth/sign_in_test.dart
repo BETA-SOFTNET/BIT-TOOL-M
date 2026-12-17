@@ -11,6 +11,7 @@ import 'package:bit_tools_backend/core/api/api_exceptions.dart';
 import 'package:bit_tools_backend/core/auth/auth_storage.dart';
 import 'package:bit_tools_backend/core/providers/auth_provider.dart';
 import 'package:bit_tools_backend/core/services/user_api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:bit_tools_backend/features/auth/sign_in_screen.dart';
 
 void main() {
@@ -197,7 +198,7 @@ void main() {
   });
 
   group('SignInScreen Widget Tests', () {
-    testWidgets('renders B2Auth Sign In UI elements correctly', (tester) async {
+    testWidgets('renders BNX Auth Login UI elements correctly', (tester) async {
       final mockClient = MockClient((request) async {
         return http.Response('{"status": "ok"}', 200);
       });
@@ -213,77 +214,67 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider<AuthProvider>.value(
-            value: authProvider,
-            child: const SignInScreen(),
+        ProviderScope(
+          child: MaterialApp(
+            home: ChangeNotifierProvider<AuthProvider>.value(
+              value: authProvider,
+              child: const SignInScreen(),
+            ),
           ),
         ),
       );
-
-      expect(find.text('Sign in to B2Auth'), findsOneWidget);
-      expect(find.text('Use your BETA Account'), findsOneWidget);
-      expect(find.text('Email:'), findsOneWidget);
-      expect(find.text('Enter email address'), findsOneWidget);
-      expect(find.text('Password:'), findsOneWidget);
-      expect(find.text('Enter password'), findsOneWidget);
-      expect(find.text('Forgot Password?'), findsOneWidget);
-      expect(find.text('Sign in with a saved account'), findsOneWidget);
-      expect(find.text('Login'), findsOneWidget);
-      expect(find.text('Back'), findsOneWidget);
-      expect(find.text('Create Account'), findsOneWidget);
-      expect(find.text('Report Issue'), findsOneWidget);
-    });
-
-    testWidgets('shows Invalid Credentials when invalid credentials entered', (
-      tester,
-    ) async {
-      final mockClient = MockClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'success': false,
-            'message': 'Invalid credentials',
-            'data': null,
-          }),
-          400,
-        );
-      });
-      final storage = AuthStorage();
-      final apiClient = ApiClient(client: mockClient);
-      final service = UserApiService(
-        apiClient: apiClient,
-        authStorage: storage,
-      );
-      final authProvider = AuthProvider(
-        authStorage: storage,
-        userApiService: service,
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ChangeNotifierProvider<AuthProvider>.value(
-            value: authProvider,
-            child: const SignInScreen(),
-          ),
-        ),
-      );
-
-      // Enter wrong credentials
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Enter email address'),
-        'wrong@bnxmail.com',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Enter password'),
-        'wrongpassword',
-      );
-
-      // Tap Login button
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
       await tester.pumpAndSettle();
 
-      // Verify "Invalid Credentials" is shown
-      expect(find.text('Invalid Credentials'), findsOneWidget);
+      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(
+        find.text('Securely access your BNX Mail account.'),
+        findsOneWidget,
+      );
+      expect(find.text('Email Address'), findsOneWidget);
+      expect(find.text('you@bnxmail.com'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Forgot password?'), findsOneWidget);
+      expect(find.text('Stay signed in'), findsOneWidget);
+      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Create one for free'), findsOneWidget);
     });
+
+    testWidgets(
+      'shows validation errors when Sign In tapped with empty fields',
+      (tester) async {
+        final mockClient = MockClient((request) async {
+          return http.Response('{"status": "ok"}', 200);
+        });
+        final storage = AuthStorage();
+        final apiClient = ApiClient(client: mockClient);
+        final service = UserApiService(
+          apiClient: apiClient,
+          authStorage: storage,
+        );
+        final authProvider = AuthProvider(
+          authStorage: storage,
+          userApiService: service,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: ChangeNotifierProvider<AuthProvider>.value(
+                value: authProvider,
+                child: const SignInScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Sign In button without entering credentials
+        await tester.tap(find.text('Sign In'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Email Address is required'), findsOneWidget);
+        expect(find.text('Password is required'), findsOneWidget);
+      },
+    );
   });
 }
