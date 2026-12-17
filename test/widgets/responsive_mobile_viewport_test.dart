@@ -168,12 +168,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('AGENDA'), findsOneWidget);
 
-        // Switch to Weather tab (index 4)
-        await tester.tap(find.byIcon(Icons.cloud_outlined));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-
-        // Switch to Keyboard tab (index 5)
+        // Switch to Keyboard tab (index 4)
         await tester.tap(find.byIcon(Icons.keyboard_outlined));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

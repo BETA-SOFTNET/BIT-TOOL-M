@@ -9,7 +9,6 @@ import '../../features/calculator/calculator_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
 import '../../features/notes/notes_screen.dart';
 import '../../features/contacts/contacts_screen.dart';
-import '../../features/weather/weather_screen.dart';
 import '../../features/keyboard/keyboard_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
@@ -58,7 +57,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     'Calendar',
     'Notes',
     'Contacts',
-    'Weather',
     'Keyboard',
   ];
 
@@ -67,7 +65,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     Icons.calendar_today_outlined,
     Icons.description_outlined,
     Icons.people_outline_rounded,
-    Icons.cloud_outlined,
     Icons.keyboard_outlined,
   ];
 
@@ -104,7 +101,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   void _switchTab(int index) {
     _hideSearchOverlay();
     _searchFocusNode.unfocus();
-    if (_currentIndex != index && _currentIndex != 6) {
+    if (_currentIndex != index && _currentIndex != 5) {
       _previousIndex = _currentIndex;
     }
     setState(() => _currentIndex = index);
@@ -281,23 +278,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         onTap: () => _switchTab(3),
       ),
       _SearchResultItem(
-        title: 'Weather',
-        subtitle: 'Live forecast, temperatures & conditions',
-        category: 'Tools',
-        icon: Icons.cloud_outlined,
-        iconColor: const Color(0xFF06B6D4),
-        keywords: [
-          'weather',
-          'forecast',
-          'temperature',
-          'climate',
-          'sun',
-          'rain',
-          'humidity',
-        ],
-        onTap: () => _switchTab(4),
-      ),
-      _SearchResultItem(
         title: 'Keyboard',
         subtitle: 'Virtual keypad, typing tests & emoji pad',
         category: 'Tools',
@@ -312,7 +292,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           'typewriter',
           'symbols',
         ],
-        onTap: () => _switchTab(5),
+        onTap: () => _switchTab(4),
       ),
       _SearchResultItem(
         title: 'Settings',
@@ -328,7 +308,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           'theme',
           'config',
         ],
-        onTap: () => _switchTab(6),
+        onTap: () => _switchTab(5),
       ),
     ];
 
@@ -740,10 +720,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       case 3:
         return const ContactsScreen();
       case 4:
-        return const WeatherScreen();
-      case 5:
         return const KeyboardScreen();
-      case 6:
+      case 5:
         return const SettingsScreen();
       default:
         return const CalculatorScreen();
@@ -765,8 +743,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       case 'event':
       case 'meeting':
         return Icons.event_rounded;
-      case 'weather':
-        return Icons.cloud_sync_rounded;
       case 'contact':
       case 'contacts':
         return Icons.contacts_rounded;
@@ -792,8 +768,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       case 'event':
       case 'meeting':
         return const Color(0xFF10B981);
-      case 'weather':
-        return const Color(0xFF3B82F6);
       case 'contact':
       case 'contacts':
         return const Color(0xFF8B5CF6);
@@ -1614,10 +1588,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                           OutlinedButton(
                             onPressed: () {
                               Navigator.pop(dialogContext);
-                              if (_currentIndex != 6) {
+                              if (_currentIndex != 5) {
                                 _previousIndex = _currentIndex;
                               }
-                              setState(() => _currentIndex = 6);
+                              setState(() => _currentIndex = 5);
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
@@ -1684,10 +1658,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                       dense: true,
                       onTap: () {
                         Navigator.pop(dialogContext);
-                        if (_currentIndex != 6) {
+                        if (_currentIndex != 5) {
                           _previousIndex = _currentIndex;
                         }
-                        setState(() => _currentIndex = 6);
+                        setState(() => _currentIndex = 5);
                       },
                     ),
                     FutureBuilder<List<Map<String, dynamic>>>(
@@ -1941,7 +1915,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       child: Row(
         children: [
           // Logo & App Name (or Back Arrow when on Settings on mobile)
-          if (!isWide && _currentIndex == 6) ...[
+          if (!isWide && _currentIndex == 5) ...[
             IconButton(
               icon: Icon(
                 Icons.arrow_back_rounded,
@@ -2171,21 +2145,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: _currentIndex == 6
+                        color: _currentIndex == 5
                             ? (isDark
                                 ? const Color(0xFF2563EB).withValues(alpha: 0.25)
                                 : const Color(0xFFEFF6FF))
                             : (isDark ? const Color(0xFF1E293B) : Colors.white),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _currentIndex == 6
+                          color: _currentIndex == 5
                               ? (isDark
                                   ? const Color(0xFF60A5FA)
                                   : const Color(0xFF2563EB))
                               : (isDark
                                   ? const Color(0xFF334155)
                                   : const Color(0xFFE2E8F0)),
-                          width: _currentIndex == 6 ? 1.5 : 1,
+                          width: _currentIndex == 5 ? 1.5 : 1,
                         ),
                       ),
                       child: isLoading
@@ -2403,9 +2377,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             isDark: isDark,
             icon: Icons.settings_outlined,
             title: 'Settings',
-            isSelected: _currentIndex == 6,
+            isSelected: _currentIndex == 5,
             onTap: () {
-              _switchTab(6);
+              _switchTab(5);
             },
           ),
           _buildSidebarSecondaryItem(

@@ -333,33 +333,6 @@ class ApiConfig {
   static Uri calculatorCompareSessionItemUri(String sessionId, String itemId) =>
       buildCalculatorUri('/compare/sessions/$sessionId/items/$itemId');
 
-  /// Section 7: External Third-Party APIs (No Auth Required)
-  /// Weather Data Endpoint (Open-Meteo)
-  static Uri weatherForecastUri({
-    required double latitude,
-    required double longitude,
-  }) {
-    return Uri.parse(
-      'https://api.open-meteo.com/v1/forecast'
-      '?latitude=$latitude&longitude=$longitude'
-      '&daily=weathercode,temperature_2m_max,temperature_2m_min'
-      '&hourly=temperature_2m'
-      '&current=temperature_2m,is_day,relative_humidity_2m,wind_speed_10m'
-      '&timezone=auto',
-    );
-  }
-
-  /// Reverse Geocoding Endpoint (BigDataCloud)
-  static Uri reverseGeocodingUri({
-    required double latitude,
-    required double longitude,
-  }) {
-    return Uri.parse(
-      'https://api.bigdatacloud.net/data/reverse-geocode-client'
-      '?latitude=$latitude&longitude=$longitude&localityLanguage=en',
-    );
-  }
-
   /// Standard request timeout.
   static const Duration requestTimeout = Duration(seconds: 15);
 }
