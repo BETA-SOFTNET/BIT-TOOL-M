@@ -1,4 +1,4 @@
-package com.bit_tool.com
+package com.bittool
 
 import io.flutter.embedding.android.FlutterActivity
 
