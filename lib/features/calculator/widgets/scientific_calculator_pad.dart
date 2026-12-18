@@ -587,11 +587,12 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
     bool bold = false,
     required VoidCallback onTap,
   }) {
+    final isMobile = MediaQuery.of(context).size.width < 880;
     final bg = bgColor ?? (isDark ? const Color(0xFF0F172A) : Colors.white);
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(isMobile ? 8 : 10),
         side: bgColor == null
             ? BorderSide(
                 color: isDark
@@ -604,12 +605,12 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 44,
+          height: isMobile ? 35 : 44,
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
-              fontSize: bold ? 16 : 13,
+              fontSize: isMobile ? (bold ? 14 : 11.5) : (bold ? 16 : 13),
               fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
               color:
                   textColor ??
@@ -626,10 +627,11 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
     bool isDark, {
     required VoidCallback onTap,
   }) {
+    final isMobile = MediaQuery.of(context).size.width < 880;
     return Material(
       color: isDark ? const Color(0xFF0F172A) : Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(isMobile ? 8 : 10),
         side: BorderSide(
           color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
         ),
@@ -638,11 +640,11 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 44,
+          height: isMobile ? 35 : 44,
           alignment: Alignment.center,
           child: Icon(
             icon,
-            size: 18,
+            size: isMobile ? 16 : 18,
             color: isDark ? Colors.white : const Color(0xFF0F172A),
           ),
         ),
