@@ -11,6 +11,7 @@ import '../../features/notes/notes_screen.dart';
 import '../../features/contacts/contacts_screen.dart';
 import '../../features/keyboard/keyboard_screen.dart';
 import '../../features/settings/settings_screen.dart';
+import '../../features/support/help_support_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/manage_account/core/network/token_service.dart';
 import '../../features/manage_account/presentation/manage_account_screen.dart';
@@ -104,7 +105,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   void _switchTab(int index) {
     _hideSearchOverlay();
     _searchFocusNode.unfocus();
-    if (_currentIndex != index && _currentIndex != 5) {
+    if (_currentIndex != index && _currentIndex < 5) {
       _previousIndex = _currentIndex;
     }
     setState(() {
@@ -112,7 +113,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       if (index < 5) {
         _mobileNavTab = 0;
         _mobileToolOpened = true;
-      } else if (index == 5) {
+      } else {
         _mobileNavTab = 1;
         _mobileToolOpened = true;
       }
@@ -321,6 +322,15 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           'config',
         ],
         onTap: () => _switchTab(5),
+      ),
+      _SearchResultItem(
+        title: 'Help & Support',
+        subtitle: 'FAQs and support requests',
+        category: 'Tools',
+        icon: Icons.help_outline_rounded,
+        iconColor: const Color(0xFF2563EB),
+        keywords: ['help', 'support', 'faq', 'ticket', 'issue', 'contact'],
+        onTap: () => _switchTab(6),
       ),
     ];
 
@@ -735,6 +745,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         return const KeyboardScreen();
       case 5:
         return const SettingsScreen();
+      case 6:
+        return const HelpSupportScreen();
       default:
         return const CalculatorScreen();
     }
@@ -1901,15 +1913,25 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                         ),
                       ],
                     )
-                  : Column(
+                  : Stack(
                       children: [
-                        Expanded(
+                        Positioned.fill(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                            padding: EdgeInsets.fromLTRB(
+                              12,
+                              12,
+                              12,
+                              _mobileToolOpened ? 82 : 0,
+                            ),
                             child: _buildMobileBody(isDark),
                           ),
                         ),
-                        _buildBottomNav(isDark),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: _buildBottomNav(isDark),
+                        ),
                       ],
                     ),
             ),
@@ -1934,8 +1956,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       ),
       child: Row(
         children: [
-          // Logo & App Name (or Back Arrow when inside a tool/Settings on mobile)
-          if (!isWide && (_mobileToolOpened || _currentIndex == 5)) ...[
+          // Logo & App Name (or Back Arrow when inside a tool/Settings/Support on mobile)
+          if (!isWide && (_mobileToolOpened || _currentIndex >= 5)) ...[
             IconButton(
               padding: const EdgeInsets.all(6),
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -1947,7 +1969,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               tooltip: 'Back',
               onPressed: () {
                 setState(() {
-                  if (_currentIndex == 5) {
+                  if (_currentIndex >= 5) {
                     _mobileNavTab = 1;
                     _mobileToolOpened = false;
                     _currentIndex = _previousIndex;
@@ -1963,7 +1985,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               child: Text(
                 _currentIndex == 5
                     ? 'Settings'
-                    : (_currentIndex < _titles.length ? _titles[_currentIndex] : 'Bit tool'),
+                    : (_currentIndex == 6
+                          ? 'Help & Support'
+                          : (_currentIndex < _titles.length
+                                ? _titles[_currentIndex]
+                                : 'Bit tool')),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1988,32 +2014,66 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                 tooltip: 'Menu',
                 onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/bit_tool_logo.png',
-                  height: isWide ? 28 : 24,
-                  width: isWide ? 28 : 24,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => Icon(
-                    Icons.token_rounded,
-                    color: const Color(0xFF2563EB),
-                    size: isWide ? 28 : 24,
+            if (isWide)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    'assets/bit_tool_logo.png',
+                    height: 28,
+                    width: 28,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.token_rounded,
+                      color: Color(0xFF2563EB),
+                      size: 28,
+                    ),
                   ),
-                ),
-                SizedBox(width: isWide ? 10 : 8),
-                Text(
-                  'Bit tool',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: isWide ? 18 : 16,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    letterSpacing: -0.2,
+                  const SizedBox(width: 10),
+                  Text(
+                    'Bit tool',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      letterSpacing: -0.2,
+                    ),
                   ),
+                ],
+              )
+            else
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      'assets/bit_tool_logo.png',
+                      height: 24,
+                      width: 24,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.token_rounded,
+                        color: Color(0xFF2563EB),
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Bit tool',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
           ],
 
           if (isWide) const SizedBox(width: 36),
@@ -2437,36 +2497,22 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             isDark: isDark,
             icon: Icons.help_outline_rounded,
             title: 'Help & Support',
-            isSelected: false,
+            isSelected: _currentIndex == 6,
             onTap: () {
               if (inDrawer) Navigator.of(context).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Help & Support opened'),
-                  duration: Duration(seconds: 1),
-                ),
-              );
+              _switchTab(6);
             },
           ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Privacy Policy',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFF94A3B8),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    '•',
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Privacy Policy',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: isDark
@@ -2474,17 +2520,29 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                           : const Color(0xFF94A3B8),
                     ),
                   ),
-                ),
-                Text(
-                  'Terms',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFF94A3B8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '•',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  Text(
+                    'Terms',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -2558,6 +2616,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       if (_mobileToolOpened && _currentIndex == 5) {
         return const SettingsScreen();
       }
+      if (_mobileToolOpened && _currentIndex == 6) {
+        return const HelpSupportScreen();
+      }
       return _buildMobileProfileView(isDark);
     }
     if (_mobileToolOpened) {
@@ -2617,7 +2678,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     ];
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2747,7 +2808,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     final user = authProvider?.user;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2858,6 +2919,16 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _switchTab(5),
                 ),
+                Divider(
+                  height: 1,
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.help_outline_rounded),
+                  title: const Text('Help & Support'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _switchTab(6),
+                ),
                 if (user != null) ...[
                   Divider(
                     height: 1,
@@ -2887,20 +2958,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131A2B) : Colors.white,
+            color: (isDark ? const Color(0xFF131A2B) : Colors.white)
+                .withValues(alpha: 0.94),
             borderRadius: BorderRadius.circular(32),
             border: Border.all(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
             ],
           ),

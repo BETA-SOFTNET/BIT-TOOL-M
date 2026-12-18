@@ -61,19 +61,19 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             children: [
               // ── Left: Cross-App History ──
               SizedBox(
-                width: 320,
+                width: 280,
                 child: CrossAppHistoryWidget(
                   onLoadTape: (tape) => _loadCrossAppTape(tape, calcProvider),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 20),
 
-              // ── Right: Compact Before Calculator Card ──
+              // ── Right: Split-Pane # BETA CALC Card ──
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: calcProvider.activeMode == CalcMode.currency ? 640 : 480,
+                      maxWidth: calcProvider.activeMode == CalcMode.currency ? 680 : 820,
                     ),
                     child: _buildCalculatorCard(
                       context,
@@ -81,6 +81,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       isDark,
                       primaryColor,
                       onSurface,
+                      isDesktopSplit: true,
                     ),
                   ),
                 ),
@@ -194,8 +195,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     CalculatorProvider calcProvider,
     bool isDark,
     Color primaryColor,
-    Color onSurface,
-  ) {
+    Color onSurface, {
+    bool isDesktopSplit = false,
+  }) {
+    final useSplit =
+        isDesktopSplit && calcProvider.activeMode != CalcMode.currency;
+
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -223,110 +228,289 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
           ),
 
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14.0,
-                vertical: 12.0,
-              ),
-              child: Column(
+          if (useSplit)
+            Expanded(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── History Sections (Togglable) ──
-                  if (_showHistoryList &&
-                      calcProvider.historySections.isNotEmpty) ...[
-                    const Text(
-                      'Calculation Logs',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: -0.2,
+                  // ── Left Column: Tape Display + SET BASE ──
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (_showHistoryList &&
+                                    calcProvider.historySections.isNotEmpty) ...[
+                                  const Text(
+                                    'Calculation Logs',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _buildHistorySectionsList(
+                                    context,
+                                    calcProvider,
+                                    isDark,
+                                    primaryColor,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Divider(),
+                                  const SizedBox(height: 12),
+                                ],
+                                if (calcProvider.tapeEntries.isEmpty &&
+                                    !calcProvider.hasBase)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 120),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.refresh_rounded,
+                                          size: 28,
+                                          color: isDark
+                                              ? const Color(0xFF475569)
+                                              : const Color(0xFFCBD5E1),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Text(
+                                          'Start typing to record Tape',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: isDark
+                                                ? const Color(0xFF64748B)
+                                                : const Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                if (calcProvider.tapeEntries.isNotEmpty) ...[
+                                  _buildTapeList(
+                                    context,
+                                    calcProvider,
+                                    isDark,
+                                    primaryColor,
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                                if (calcProvider.hasBase)
+                                  _buildContinueSection(
+                                    context,
+                                    calcProvider,
+                                    isDark,
+                                    onSurface,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (!calcProvider.hasBase) ...[
+                          Divider(
+                            height: 1,
+                            color: isDark
+                                ? const Color(0xFF334155)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: _buildSetBase(
+                              context,
+                              calcProvider,
+                              isDark,
+                              primaryColor,
+                              onSurface,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+
+                  VerticalDivider(
+                    width: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+
+                  // ── Right Column: Mode Tabs + Keypad + Total Bar ──
+                  Expanded(
+                    flex: 6,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildModeTabs(
+                            context,
+                            calcProvider,
+                            isDark,
+                            primaryColor,
+                          ),
+                          const SizedBox(height: 10),
+                          _buildModeContent(
+                            context,
+                            calcProvider,
+                            isDark,
+                            primaryColor,
+                          ),
+                          const SizedBox(height: 10),
+                          _buildNumberPad(
+                            context,
+                            calcProvider,
+                            isDark,
+                            primaryColor,
+                            onSurface,
+                          ),
+                          const SizedBox(height: 12),
+                          _buildTotalBar(
+                            context,
+                            calcProvider,
+                            isDark,
+                            primaryColor,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    _buildHistorySectionsList(
-                      context,
-                      calcProvider,
-                      isDark,
-                      primaryColor,
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    const SizedBox(height: 16),
-                  ],
+                  ),
+                ],
+              ),
+            )
+          else
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14.0,
+                  vertical: 12.0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── History Sections (Togglable) ──
+                    if (_showHistoryList &&
+                        calcProvider.historySections.isNotEmpty) ...[
+                      const Text(
+                        'Calculation Logs',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildHistorySectionsList(
+                        context,
+                        calcProvider,
+                        isDark,
+                        primaryColor,
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(),
+                      const SizedBox(height: 16),
+                    ],
 
-                  // ── Mode-specific view routing ──
-                  if (calcProvider.activeMode == CalcMode.currency) ...[
-                    // ── Mode Tabs ──
-                    _buildModeTabs(context, calcProvider, isDark, primaryColor),
-                    const SizedBox(height: 12),
-                    // ── Live Two-Sided Currency Converter ──
-                    const CurrencyConverterWidget(),
-                    const SizedBox(height: 8),
-                  ] else ...[
-                    // ── SET BASE ──
-                    if (!calcProvider.hasBase) ...[
-                      _buildSetBase(
+                    // ── Mode-specific view routing ──
+                    if (calcProvider.activeMode == CalcMode.currency) ...[
+                      // ── Mode Tabs ──
+                      _buildModeTabs(
+                        context,
+                        calcProvider,
+                        isDark,
+                        primaryColor,
+                      ),
+                      const SizedBox(height: 12),
+                      // ── Live Two-Sided Currency Converter ──
+                      const CurrencyConverterWidget(),
+                      const SizedBox(height: 8),
+                    ] else ...[
+                      // ── SET BASE ──
+                      if (!calcProvider.hasBase) ...[
+                        _buildSetBase(
+                          context,
+                          calcProvider,
+                          isDark,
+                          primaryColor,
+                          onSurface,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+
+                      // ── Tape Entries ──
+                      if (calcProvider.tapeEntries.isNotEmpty) ...[
+                        _buildTapeList(
+                          context,
+                          calcProvider,
+                          isDark,
+                          primaryColor,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+
+                      // ── CONTINUE section ──
+                      if (calcProvider.hasBase)
+                        _buildContinueSection(
+                          context,
+                          calcProvider,
+                          isDark,
+                          onSurface,
+                        ),
+
+                      const SizedBox(height: 8),
+
+                      // ── Mode Tabs ──
+                      _buildModeTabs(
+                        context,
+                        calcProvider,
+                        isDark,
+                        primaryColor,
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      // ── Mode-specific content ──
+                      _buildModeContent(
+                        context,
+                        calcProvider,
+                        isDark,
+                        primaryColor,
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // ── Number Pad ──
+                      _buildNumberPad(
                         context,
                         calcProvider,
                         isDark,
                         primaryColor,
                         onSurface,
                       ),
-                      const SizedBox(height: 8),
-                    ],
 
-                    // ── Tape Entries ──
-                    if (calcProvider.tapeEntries.isNotEmpty) ...[
-                      _buildTapeList(context, calcProvider, isDark, primaryColor),
-                      const SizedBox(height: 8),
-                    ],
+                      const SizedBox(height: 10),
 
-                    // ── CONTINUE section ──
-                    if (calcProvider.hasBase)
-                      _buildContinueSection(
+                      // ── Total Bar ──
+                      _buildTotalBar(
                         context,
                         calcProvider,
                         isDark,
-                        onSurface,
+                        primaryColor,
                       ),
-
-                    const SizedBox(height: 8),
-
-                    // ── Mode Tabs ──
-                    _buildModeTabs(context, calcProvider, isDark, primaryColor),
-
-                    const SizedBox(height: 6),
-
-                    // ── Mode-specific content ──
-                    _buildModeContent(
-                      context,
-                      calcProvider,
-                      isDark,
-                      primaryColor,
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // ── Number Pad ──
-                    _buildNumberPad(
-                      context,
-                      calcProvider,
-                      isDark,
-                      primaryColor,
-                      onSurface,
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // ── Total Bar ──
-                    _buildTotalBar(context, calcProvider, isDark, primaryColor),
-                    const SizedBox(height: 8),
+                      const SizedBox(height: 8),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1094,17 +1278,27 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           calc.setMode(mode);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           decoration: BoxDecoration(
             color: isActive
                 ? (mode == CalcMode.discount
-                      ? const Color(0xFFEA580C)
-                      : activeColor)
+                      ? const Color(0xFFFFF7ED)
+                      : activeColor.withValues(alpha: 0.10))
                 : (isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.grey.shade200),
-            borderRadius: BorderRadius.circular(14),
+                      ? const Color(0xFF0F172A)
+                      : Colors.white),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isActive
+                  ? (mode == CalcMode.discount
+                        ? const Color(0xFFEA580C)
+                        : activeColor)
+                  : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0)),
+              width: 1,
+            ),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1113,17 +1307,37 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               children: [
                 Icon(
                   icon,
-                  size: 12,
-                  color: isActive ? Colors.white : Colors.grey.shade600,
+                  size: 13,
+                  color: isActive
+                      ? (mode == CalcMode.discount
+                            ? const Color(0xFFEA580C)
+                            : activeColor)
+                      : (mode == CalcMode.gst
+                            ? const Color(0xFF059669)
+                            : (mode == CalcMode.discount
+                                  ? const Color(0xFFEA580C)
+                                  : (isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF334155)))),
                 ),
-                const SizedBox(width: 3),
+                const SizedBox(width: 4),
                 Text(
                   label,
                   maxLines: 1,
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: isActive ? Colors.white : Colors.grey.shade600,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isActive
+                        ? (mode == CalcMode.discount
+                              ? const Color(0xFFEA580C)
+                              : activeColor)
+                        : (mode == CalcMode.gst
+                              ? const Color(0xFF059669)
+                              : (mode == CalcMode.discount
+                                    ? const Color(0xFFEA580C)
+                                    : (isDark
+                                          ? const Color(0xFFCBD5E1)
+                                          : const Color(0xFF334155)))),
                   ),
                 ),
               ],
@@ -2004,7 +2218,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '↺',
-              textColor: const Color(0xFFEA580C),
+              textColor: const Color(0xFFEF4444),
+              bgColor: isDark
+                  ? const Color(0xFFEF4444).withValues(alpha: 0.18)
+                  : const Color(0xFFFEF2F2),
               onTap: () => calc.clearAll(),
               onSurface: onSurface,
             ),
@@ -2012,7 +2229,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               icon: Icons.backspace_outlined,
-              textColor: Colors.grey.shade600,
+              textColor: isDark ? Colors.white70 : const Color(0xFF475569),
+              bgColor: isDark
+                  ? const Color(0xFF334155)
+                  : const Color(0xFFF1F5F9),
               onTap: () => calc.backspace(),
               onSurface: onSurface,
             ),
@@ -2020,7 +2240,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '/',
-              textColor: primary,
+              textColor: const Color(0xFF059669),
+              bgColor: isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                  : const Color(0xFFECFDF5),
               onTap: () => calc.setOperator('÷'),
               onSurface: onSurface,
             ),
@@ -2028,7 +2251,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '×',
-              textColor: Colors.red,
+              textColor: const Color(0xFF059669),
+              bgColor: isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                  : const Color(0xFFECFDF5),
               onTap: () => calc.setOperator('×'),
               onSurface: onSurface,
             ),
@@ -2063,7 +2289,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '-',
-              textColor: primary,
+              textColor: const Color(0xFF059669),
+              bgColor: isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                  : const Color(0xFFECFDF5),
               onTap: () => calc.setOperator('-'),
               onSurface: onSurface,
             ),
@@ -2098,7 +2327,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '+',
-              textColor: const Color(0xFF16A34A),
+              textColor: const Color(0xFF059669),
+              bgColor: isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                  : const Color(0xFFECFDF5),
               onTap: () => calc.setOperator('+'),
               onSurface: onSurface,
             ),
@@ -2359,7 +2591,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '-',
-              textColor: primary,
+              textColor: const Color(0xFF059669),
+              bgColor: isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                  : const Color(0xFFECFDF5),
               onTap: () => calc.setOperator('-'),
               onSurface: onSurface,
             ),
@@ -2394,7 +2629,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               context,
               calc,
               label: '+',
-              textColor: const Color(0xFF16A34A),
+              textColor: const Color(0xFF059669),
+              bgColor: isDark
+                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                  : const Color(0xFFECFDF5),
               onTap: () => calc.setOperator('+'),
               onSurface: onSurface,
             ),
@@ -2444,7 +2682,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         context,
                         calc,
                         label: 'SCI',
-                        textColor: const Color(0xFFEA580C),
+                        textColor: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF475569),
+                        bgColor: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFF1F5F9),
                         onTap: () => calc.toggleScientific(),
                         flex: 1,
                         onSurface: onSurface,
@@ -2473,17 +2716,24 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             const SizedBox(width: 8),
             Expanded(
               flex: 1,
-              child: SizedBox(
-                height: 112,
-                child: NeumorphicButton(
-                  padding: EdgeInsets.zero,
-                  borderRadius: 14,
-                  color: const Color(0xFF16A34A),
-                  onPressed: () => calc.calculate(),
-                  child: const Icon(
-                    Icons.drag_handle,
-                    color: Colors.white,
-                    size: 28,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: SizedBox(
+                  height: 104,
+                  child: Material(
+                    color: const Color(0xFF10B981),
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      onTap: () => calc.calculate(),
+                      borderRadius: BorderRadius.circular(10),
+                      child: const Center(
+                        child: Icon(
+                          Icons.drag_handle,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -2500,29 +2750,49 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     String? label,
     IconData? icon,
     Color? textColor,
+    Color? bgColor,
     required VoidCallback onTap,
     int flex = 1,
     required Color onSurface,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final resolvedBg = bgColor ??
+        (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC));
     return Expanded(
       flex: flex,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: NeumorphicButton(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          borderRadius: 12,
-          onPressed: onTap,
-          child: icon != null
-              ? Icon(icon, color: textColor ?? onSurface, size: 16)
-              : Text(
-                  label ?? '',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textColor ?? onSurface,
-                  ),
-                ),
+        child: Material(
+          color: resolvedBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: bgColor == null
+                ? BorderSide(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  )
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              height: 48,
+              alignment: Alignment.center,
+              child: icon != null
+                  ? Icon(icon, color: textColor ?? onSurface, size: 17)
+                  : Text(
+                      label ?? '',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textColor ?? onSurface,
+                      ),
+                    ),
+            ),
+          ),
         ),
       ),
     );

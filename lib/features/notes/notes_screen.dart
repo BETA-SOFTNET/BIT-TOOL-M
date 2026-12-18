@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/note_model.dart';
@@ -19,7 +21,12 @@ class _NotesScreenState extends State<NotesScreen> {
   final TextEditingController _inlineContentController = TextEditingController();
   bool _inlineIsPinned = false;
   String _inlineCategory = 'Bit tool';
-  String _inlineColorHex = '#A7F3D0';
+  String _inlineColorHex = '#FFFFFF';
+  bool _showInlinePalette = false;
+  bool _isChecklistMode = false;
+  final List<({TextEditingController controller, bool checked})> _checklistItems = [];
+  Uint8List? _attachedImageBytes;
+  String? _attachedImageName;
 
   final List<String> _filterTabs = [
     'All Apps',
@@ -31,12 +38,16 @@ class _NotesScreenState extends State<NotesScreen> {
   ];
 
   final List<Map<String, dynamic>> _pastelColors = [
-    {'name': 'Mint', 'hex': '#A7F3D0', 'color': const Color(0xFFA7F3D0)},
-    {'name': 'Yellow', 'hex': '#FDE047', 'color': const Color(0xFFFDE047)},
-    {'name': 'Ice Blue', 'hex': '#BAE6FD', 'color': const Color(0xFFBAE6FD)},
-    {'name': 'Pink', 'hex': '#FBCFE8', 'color': const Color(0xFFFBCFE8)},
-    {'name': 'Lavender', 'hex': '#DDD6FE', 'color': const Color(0xFFDDD6FE)},
+    {'name': 'White', 'hex': '#FFFFFF', 'color': const Color(0xFFFFFFFF)},
+    {'name': 'Coral', 'hex': '#FECACA', 'color': const Color(0xFFFECACA)},
     {'name': 'Peach', 'hex': '#FED7AA', 'color': const Color(0xFFFED7AA)},
+    {'name': 'Yellow', 'hex': '#FDE68A', 'color': const Color(0xFFFDE68A)},
+    {'name': 'Mint', 'hex': '#BBF7D0', 'color': const Color(0xFFBBF7D0)},
+    {'name': 'Teal', 'hex': '#A7F3D0', 'color': const Color(0xFFA7F3D0)},
+    {'name': 'Ice Blue', 'hex': '#BFDBFE', 'color': const Color(0xFFBFDBFE)},
+    {'name': 'Lavender', 'hex': '#DDD6FE', 'color': const Color(0xFFDDD6FE)},
+    {'name': 'Pink', 'hex': '#FBCFE8', 'color': const Color(0xFFFBCFE8)},
+    {'name': 'Slate', 'hex': '#E2E8F0', 'color': const Color(0xFFE2E8F0)},
   ];
 
   @override
@@ -54,6 +65,9 @@ class _NotesScreenState extends State<NotesScreen> {
   void dispose() {
     _inlineTitleController.dispose();
     _inlineContentController.dispose();
+    for (final item in _checklistItems) {
+      item.controller.dispose();
+    }
     super.dispose();
   }
 
@@ -102,7 +116,22 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Future<void> _saveInlineNote() async {
     final title = _inlineTitleController.text.trim();
-    final content = _inlineContentController.text.trim();
+    final buffer = StringBuffer();
+    if (_isChecklistMode && _checklistItems.isNotEmpty) {
+      for (final item in _checklistItems) {
+        final text = item.controller.text.trim();
+        if (text.isNotEmpty) {
+          buffer.writeln('${item.checked ? '[x]' : '[ ]'} $text');
+        }
+      }
+    } else {
+      buffer.write(_inlineContentController.text.trim());
+    }
+    if (_attachedImageName != null && _attachedImageName!.isNotEmpty) {
+      if (buffer.isNotEmpty) buffer.writeln();
+      buffer.write('[Image: $_attachedImageName]');
+    }
+    final content = buffer.toString().trim();
     if (title.isEmpty && content.isEmpty) return;
 
     setState(() => _isSavingInline = true);
@@ -112,18 +141,12 @@ class _NotesScreenState extends State<NotesScreen> {
       await provider.createNote(
         title: title.isEmpty ? 'Untitled' : title,
         content: content,
-        color: _inlineColorHex,
+        color: _inlineColorHex == '#FFFFFF' ? '#A7F3D0' : _inlineColorHex,
         isPinned: _inlineIsPinned,
         applicationName: _inlineCategory,
       );
 
-      _inlineTitleController.clear();
-      _inlineContentController.clear();
-      setState(() {
-        _inlineIsPinned = false;
-        _inlineColorHex = '#A7F3D0';
-        _inlineCategory = 'Bit tool';
-      });
+      _clearInlineNote();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -152,9 +175,83 @@ class _NotesScreenState extends State<NotesScreen> {
   void _clearInlineNote() {
     _inlineTitleController.clear();
     _inlineContentController.clear();
+    for (final item in _checklistItems) {
+      item.controller.dispose();
+    }
     setState(() {
       _inlineIsPinned = false;
+      _inlineColorHex = '#FFFFFF';
+      _inlineCategory = 'Bit tool';
+      _showInlinePalette = false;
+      _isChecklistMode = false;
+      _checklistItems.clear();
+      _attachedImageBytes = null;
+      _attachedImageName = null;
     });
+  }
+
+  void _toggleChecklistMode() {
+    setState(() {
+      _isChecklistMode = !_isChecklistMode;
+      if (_isChecklistMode) {
+        if (_checklistItems.isEmpty) {
+          final lines = _inlineContentController.text
+              .split('\n')
+              .map((l) => l.trim())
+              .where((l) => l.isNotEmpty)
+              .toList();
+          if (lines.isEmpty) {
+            _checklistItems.add((
+              controller: TextEditingController(),
+              checked: false,
+            ));
+          } else {
+            for (final line in lines) {
+              final isChecked = line.startsWith('[x] ');
+              final clean = line
+                  .replaceFirst('[x] ', '')
+                  .replaceFirst('[ ] ', '');
+              _checklistItems.add((
+                controller: TextEditingController(text: clean),
+                checked: isChecked,
+              ));
+            }
+          }
+        }
+      } else {
+        final text = _checklistItems
+            .map((i) => i.controller.text.trim())
+            .where((t) => t.isNotEmpty)
+            .join('\n');
+        _inlineContentController.text = text;
+        for (final item in _checklistItems) {
+          item.controller.dispose();
+        }
+        _checklistItems.clear();
+      }
+    });
+  }
+
+  Future<void> _pickInlineImage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+      if (result != null && result.files.isNotEmpty && mounted) {
+        final file = result.files.first;
+        setState(() {
+          _attachedImageBytes = file.bytes;
+          _attachedImageName = file.name;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not pick image: $e')),
+        );
+      }
+    }
   }
 
   void _showNoteEditDialog(NoteModel note) {
@@ -493,7 +590,11 @@ class _NotesScreenState extends State<NotesScreen> {
               constraints: const BoxConstraints(maxWidth: 560),
               width: double.infinity,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                color: _inlineColorHex == '#FFFFFF'
+                    ? (isDark ? const Color(0xFF1E293B) : Colors.white)
+                    : (isDark
+                          ? _parseColor(_inlineColorHex).withValues(alpha: 0.25)
+                          : _parseColor(_inlineColorHex)),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: isDark
@@ -570,157 +671,386 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Content Field
-                  TextField(
-                    controller: _inlineContentController,
-                    maxLines: null,
-                    minLines: 2,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: isDark
-                          ? const Color(0xFFE2E8F0)
-                          : const Color(0xFF334155),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: "What's on your mind?",
-                      hintStyle: TextStyle(
-                        color: isDark
-                            ? const Color(0xFF64748B)
-                            : const Color(0xFF94A3B8),
+                  // Content Field or Checklist Mode
+                  if (_isChecklistMode)
+                    Column(
+                      children: [
+                        ...List.generate(_checklistItems.length, (idx) {
+                          final item = _checklistItems[idx];
+                          return Row(
+                            children: [
+                              Checkbox(
+                                value: item.checked,
+                                visualDensity: VisualDensity.compact,
+                                onChanged: (val) {
+                                  setState(() {
+                                    _checklistItems[idx] = (
+                                      controller: item.controller,
+                                      checked: val ?? false,
+                                    );
+                                  });
+                                },
+                              ),
+                              Expanded(
+                                child: TextField(
+                                  controller: item.controller,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    decoration: item.checked
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: isDark
+                                        ? const Color(0xFFE2E8F0)
+                                        : const Color(0xFF334155),
+                                  ),
+                                  decoration: const InputDecoration(
+                                    hintText: 'List item...',
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 16),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  setState(() {
+                                    item.controller.dispose();
+                                    _checklistItems.removeAt(idx);
+                                    if (_checklistItems.isEmpty) {
+                                      _isChecklistMode = false;
+                                    }
+                                  });
+                                },
+                              ),
+                            ],
+                          );
+                        }),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _checklistItems.add((
+                                  controller: TextEditingController(),
+                                  checked: false,
+                                ));
+                              });
+                            },
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text('Add item'),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    TextField(
+                      controller: _inlineContentController,
+                      maxLines: null,
+                      minLines: 2,
+                      style: TextStyle(
                         fontSize: 14,
+                        color: isDark
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF334155),
                       ),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
+                      decoration: InputDecoration(
+                        hintText: "What's on your mind?",
+                        hintStyle: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
+                          fontSize: 14,
+                        ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
-                  ),
+                  if (_attachedImageName != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          if (_attachedImageBytes != null)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                _attachedImageBytes!,
+                                width: 48,
+                                height: 48,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          else
+                            const Icon(Icons.image_outlined, size: 28),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _attachedImageName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF334155),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
+                              setState(() {
+                                _attachedImageBytes = null;
+                                _attachedImageName = null;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
-                  // Bottom Action Bar: Palette + Cancel + Save Note
+                  // Bottom Action Bar: Palette + Checklist + Image + Cancel + Save Note
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isNarrow = constraints.maxWidth < 420;
                       final isVeryNarrow = constraints.maxWidth < 320;
-                      return Row(
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          InkWell(
-                            onTap: () {
-                              final idx = _pastelColors.indexWhere(
-                                (c) => c['hex'] == _inlineColorHex,
-                              );
-                              final nextIdx = (idx + 1) % _pastelColors.length;
-                              setState(() {
-                                _inlineColorHex =
-                                    _pastelColors[nextIdx]['hex'] as String;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(6),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.palette_outlined,
-                                size: 19,
-                                color: isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ),
-                          if (!isVeryNarrow) ...[
-                            const SizedBox(width: 4),
-                            InkWell(
-                              onTap: () {},
-                              borderRadius: BorderRadius.circular(6),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Icon(
-                                  Icons.check_box_outlined,
-                                  size: 19,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
+                          Row(
+                            children: [
+                              InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    _showInlinePalette = !_showInlinePalette;
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: EdgeInsets.all(isVeryNarrow ? 4 : 6),
+                                  decoration: BoxDecoration(
+                                    color: _showInlinePalette
+                                        ? Colors.black.withValues(alpha: 0.08)
+                                        : Colors.transparent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.palette_outlined,
+                                    size: 19,
+                                    color: isDark
+                                        ? const Color(0xFFCBD5E1)
+                                        : const Color(0xFF475569),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                          if (!isNarrow) ...[
-                            const SizedBox(width: 4),
-                            InkWell(
-                              onTap: () {},
-                              borderRadius: BorderRadius.circular(6),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Icon(
-                                  Icons.image_outlined,
-                                  size: 19,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
+                              SizedBox(width: isVeryNarrow ? 2 : 4),
+                              InkWell(
+                                onTap: _toggleChecklistMode,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: EdgeInsets.all(isVeryNarrow ? 4 : 6),
+                                  decoration: BoxDecoration(
+                                    color: _isChecklistMode
+                                        ? const Color(0xFF2563EB)
+                                              .withValues(alpha: 0.14)
+                                        : Colors.transparent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.check_box_outlined,
+                                    size: 19,
+                                    color: _isChecklistMode
+                                        ? const Color(0xFF2563EB)
+                                        : (isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF475569)),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                          const Spacer(),
-                          TextButton(
-                            onPressed: _isSavingInline ? null : _clearInlineNote,
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: isVeryNarrow ? 6 : (isNarrow ? 8 : 14),
-                                vertical: 8,
-                              ),
-                              visualDensity: isNarrow ? VisualDensity.compact : null,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'Cancel',
-                                style: TextStyle(
-                                  fontSize: isNarrow ? 12 : 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
+                              SizedBox(width: isVeryNarrow ? 2 : 4),
+                              InkWell(
+                                onTap: _pickInlineImage,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: EdgeInsets.all(isVeryNarrow ? 4 : 6),
+                                  decoration: BoxDecoration(
+                                    color: _attachedImageName != null
+                                        ? const Color(0xFF2563EB)
+                                              .withValues(alpha: 0.14)
+                                        : Colors.transparent,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    size: 19,
+                                    color: _attachedImageName != null
+                                        ? const Color(0xFF2563EB)
+                                        : (isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF475569)),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                          SizedBox(width: isNarrow ? 4 : 8),
-                          ElevatedButton(
-                            onPressed: _isSavingInline ? null : _saveInlineNote,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: isVeryNarrow ? 8 : (isNarrow ? 12 : 18),
-                                vertical: isNarrow ? 8 : 10,
-                              ),
-                              visualDensity: isNarrow ? VisualDensity.compact : null,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: _isSavingInline
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor:
-                                          AlwaysStoppedAnimation<Color>(Colors.white),
-                                    ),
-                                  )
-                                : FittedBox(
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      'Save Note',
-                                      style: TextStyle(
-                                        fontSize: isNarrow ? 12 : 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        TextButton(
+                                          onPressed: _isSavingInline
+                                              ? null
+                                              : _clearInlineNote,
+                                          style: TextButton.styleFrom(
+                                            minimumSize: isVeryNarrow
+                                                ? Size.zero
+                                                : null,
+                                            tapTargetSize: isVeryNarrow
+                                                ? MaterialTapTargetSize
+                                                      .shrinkWrap
+                                                : null,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: isVeryNarrow
+                                                  ? 6
+                                                  : (isNarrow ? 8 : 14),
+                                              vertical: 8,
+                                            ),
+                                            visualDensity: isNarrow
+                                                ? VisualDensity.compact
+                                                : null,
+                                          ),
+                                          child: Text(
+                                            'Cancel',
+                                            style: TextStyle(
+                                              fontSize: isNarrow ? 12 : 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(width: isNarrow ? 4 : 8),
+                                        ElevatedButton(
+                                          onPressed: _isSavingInline
+                                              ? null
+                                              : _saveInlineNote,
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                const Color(0xFF0F172A),
+                                            foregroundColor: Colors.white,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: isVeryNarrow
+                                                  ? 8
+                                                  : (isNarrow ? 12 : 18),
+                                              vertical: isNarrow ? 8 : 10,
+                                            ),
+                                            visualDensity: isNarrow
+                                                ? VisualDensity.compact
+                                                : null,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            elevation: 0,
+                                          ),
+                                          child: _isSavingInline
+                                              ? const SizedBox(
+                                                  width: 14,
+                                                  height: 14,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        valueColor:
+                                                            AlwaysStoppedAnimation<
+                                                              Color
+                                                            >(Colors.white),
+                                                      ),
+                                                )
+                                              : Text(
+                                                  'Save Note',
+                                                  style: TextStyle(
+                                                    fontSize: isNarrow ? 12 : 13,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                ),
+                              ),
+                            ],
                           ),
+                          if (_showInlinePalette) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: _pastelColors.map((c) {
+                                  final hex = c['hex'] as String;
+                                  final col = c['color'] as Color;
+                                  final isSelected = _inlineColorHex == hex;
+                                  return GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _inlineColorHex = hex;
+                                        _showInlinePalette = false;
+                                      });
+                                    },
+                                    child: Container(
+                                      width: 26,
+                                      height: 26,
+                                      decoration: BoxDecoration(
+                                        color: col,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? const Color(0xFF2563EB)
+                                              : const Color(0xFFE2E8F0),
+                                          width: isSelected ? 2 : 1,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ],
                         ],
                       );
                     },

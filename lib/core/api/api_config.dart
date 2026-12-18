@@ -87,6 +87,13 @@ class ApiConfig {
   static Uri get notificationsReadAllUri =>
       buildUri(notificationsReadAllEndpoint);
 
+  /// Support / Help & Support endpoints
+  static const String supportFaqsEndpoint = '/support/faqs';
+  static const String supportTicketsEndpoint = '/support/tickets';
+
+  static Uri get supportFaqsUri => buildUri(supportFaqsEndpoint);
+  static Uri get supportTicketsUri => buildUri(supportTicketsEndpoint);
+
   /// Base URL for the Contacts API.
   /// Configurable via VITE_CONTACT_API_BASE_URL environment define with https://api.bit-tool.com/api/contacts as default.
   static const String _rawContactBaseUrl = String.fromEnvironment(
