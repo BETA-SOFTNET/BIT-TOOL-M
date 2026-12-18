@@ -288,7 +288,7 @@ class NotesProvider extends ChangeNotifier {
     required String title,
     required String content,
     String category = 'Bit tool',
-    String colorHex = '#A7F3D0',
+    String colorHex = '#FFFFFF',
     bool isPinned = false,
   }) async {
     await createNote(

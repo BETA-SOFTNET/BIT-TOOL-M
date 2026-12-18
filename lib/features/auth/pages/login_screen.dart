@@ -5,6 +5,7 @@ import 'package:provider/provider.dart' as provider;
 import '../../../core/models/user_model.dart' as core_user;
 import '../../../core/providers/auth_provider.dart' as app_auth;
 import '../../manage_account/core/network/token_service.dart';
+import '../../manage_account/data/providers/account_provider.dart';
 import '../../manage_account/data/repositories/user_repository.dart';
 import '../../storage/data/providers/storage_provider.dart';
 import '../widgets/bnx_auth_widgets.dart';
@@ -96,12 +97,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               .toLowerCase();
 
       // Ensure AuthStorage is synced with the newly saved token before fetchCurrentUser
+      String? latestToken;
       try {
         final authProv = provider.Provider.of<app_auth.AuthProvider>(
           context,
           listen: false,
         );
-        final latestToken = await TokenService.getAccessToken();
+        latestToken = await TokenService.getAccessToken();
         if (latestToken != null && latestToken.isNotEmpty) {
           await authProv.authStorage.saveToken(latestToken);
         }
@@ -109,6 +111,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
       // Instantly set logged in state
       ref.read(authProvider.notifier).login();
+
+      // Sync newly signed-in account into multi-account state
+      try {
+        await ref.read(accountsProvider.notifier).syncWithUser(
+              email: newEmail,
+              name: user?.name ?? '',
+              avatarUrl: user?.avatarUrl,
+              accountType: user?.accountType,
+              token: latestToken,
+            );
+      } catch (_) {}
 
       // Update storage quota context to the new account
       try {
@@ -171,8 +184,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 context,
                 listen: false,
               );
-              await authProv.fetchCurrentUser();
-              if (!authProv.isAuthenticated && newEmail.isNotEmpty) {
+              if (newEmail.isNotEmpty) {
                 authProv.setAuthenticatedUser(
                   core_user.UserModel(
                     id: 0,
@@ -185,6 +197,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   ),
                 );
               }
+              authProv.refreshUserSilently();
             } catch (_) {}
             if (mounted && Navigator.of(context).canPop()) {
               Navigator.of(context).pop(onboardResult ?? true);
@@ -200,8 +213,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             context,
             listen: false,
           );
-          await authProv.fetchCurrentUser();
-          if (!authProv.isAuthenticated && newEmail.isNotEmpty) {
+          if (newEmail.isNotEmpty) {
             authProv.setAuthenticatedUser(
               core_user.UserModel(
                 id: 0,
@@ -214,6 +226,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               ),
             );
           }
+          authProv.refreshUserSilently();
         } catch (_) {}
         if (mounted && Navigator.of(context).canPop()) {
           Navigator.of(context).pop(true);

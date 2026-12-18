@@ -579,6 +579,128 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 ],
               ),
             ),
+          ] else if (_showHistoryList) ...[
+            Expanded(
+              child: PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop && _showHistoryList) {
+                    setState(() => _showHistoryList = false);
+                  }
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+                      child: Row(
+                        children: [
+                          TextButton.icon(
+                            onPressed: () {
+                              setState(() => _showHistoryList = false);
+                            },
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Back',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: primaryColor,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Calculation Logs',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: onSurface,
+                                letterSpacing: -0.2,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(
+                      height: 1,
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                    Expanded(
+                      child: calcProvider.historySections.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.history_rounded,
+                                      size: 40,
+                                      color: isDark
+                                          ? const Color(0xFF64748B)
+                                          : const Color(0xFF94A3B8),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      'No calculation logs yet',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: onSurface,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Completed calculations will appear here.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              padding: const EdgeInsets.all(12),
+                              child: _buildHistorySectionsList(
+                                context,
+                                calcProvider,
+                                isDark,
+                                primaryColor,
+                                onRestored: () {
+                                  if (mounted) {
+                                    setState(() => _showHistoryList = false);
+                                  }
+                                },
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ] else ...[
             if (_subMode == CalculatorSubMode.standard &&
                 (calcProvider.activeMode == CalcMode.gst ||
@@ -1224,8 +1346,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     BuildContext context,
     CalculatorProvider calc,
     bool isDark,
-    Color primary,
-  ) {
+    Color primary, {
+    VoidCallback? onRestored,
+  }) {
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -1318,7 +1441,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       color: const Color(0xFF10B981),
                       borderRadius: BorderRadius.circular(8),
                       child: InkWell(
-                        onTap: () => calc.restoreHistorySection(section.id),
+                        onTap: () {
+                          calc.restoreHistorySection(section.id);
+                          onRestored?.call();
+                        },
                         borderRadius: BorderRadius.circular(8),
                         child: const Padding(
                           padding: EdgeInsets.symmetric(

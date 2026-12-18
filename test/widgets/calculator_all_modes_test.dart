@@ -157,5 +157,58 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
       expect(find.text('PRICE COMPARISON'), findsNothing);
     });
+
+    testWidgets('Mobile (390x844): History mode shows full page, Back exits, and RESTORE returns to Calculator', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      // Perform a calculation and save it so a history section exists
+      provider.enterDigit('1');
+      provider.enterDigit('0');
+      provider.enterDigit('0');
+      provider.commitEntry();
+      provider.applyGstPreset(18);
+      provider.saveCurrentToHistory();
+      provider.clearAll();
+      expect(provider.historySections, isNotEmpty);
+
+      await tester.pumpWidget(_wrapCalc(provider));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('SET BASE'), findsOneWidget);
+      expect(find.text('TAPE RUNNING TOTAL'), findsOneWidget);
+
+      // Enter History Mode
+      await tester.tap(find.byTooltip('Toggle Logs'));
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Full-page history is shown; normal calculator controls are hidden
+      expect(find.text('Calculation Logs'), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.text('RESTORE'), findsWidgets);
+      expect(find.text('SET BASE'), findsNothing);
+      expect(find.text('TAPE RUNNING TOTAL'), findsNothing);
+
+      // Tap Back -> returns to normal Calculator
+      await tester.tap(find.text('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('SET BASE'), findsOneWidget);
+      expect(find.text('TAPE RUNNING TOTAL'), findsOneWidget);
+      expect(find.text('Calculation Logs'), findsNothing);
+
+      // Re-enter History Mode and tap RESTORE -> restores and returns to Calculator
+      await tester.tap(find.byTooltip('Toggle Logs'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('RESTORE'), findsWidgets);
+
+      await tester.tap(find.text('RESTORE').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('TAPE RUNNING TOTAL'), findsOneWidget);
+      expect(find.text('Calculation Logs'), findsNothing);
+      expect(provider.runningTotal, closeTo(118.0, 0.01));
+    });
   });
 }

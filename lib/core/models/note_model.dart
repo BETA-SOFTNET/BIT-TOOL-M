@@ -23,7 +23,7 @@ class NoteModel {
     this.title = '',
     this.content = '',
     this.isPinned = false,
-    this.color = '#A7F3D0',
+    this.color = '#FFFFFF',
     this.isArchived = false,
     this.createdAt,
     this.updatedAt,
@@ -65,7 +65,7 @@ class NoteModel {
         json['isPinned'] == 1;
     final color = json['color']?.toString() ??
         json['colorHex']?.toString() ??
-        '#A7F3D0';
+        '#FFFFFF';
     final isArchived = json['isArchived'] == true ||
         json['isArchived'] == 'true' ||
         json['isArchived'] == 1;
@@ -119,7 +119,7 @@ class NoteModel {
     return {
       'title': title,
       'content': content,
-      'color': color ?? '#A7F3D0',
+      'color': color ?? '#FFFFFF',
       'isPinned': isPinned,
       if (applicationName != null && applicationName.trim().isNotEmpty)
         'applicationName': applicationName.trim(),

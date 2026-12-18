@@ -198,7 +198,8 @@ void main() {
         await tester.tap(find.text('Profile'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('Switch or Add Account'), findsOneWidget);
+        expect(find.text('Switch another account'), findsOneWidget);
+        expect(find.text('Add another account'), findsOneWidget);
       });
     }
 

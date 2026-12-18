@@ -222,6 +222,21 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Quietly refreshes the current user profile in the background without
+  /// altering [AuthStatus] if the request fails, preventing AuthGate flicker
+  /// during account addition or switching.
+  Future<void> refreshUserSilently() async {
+    try {
+      final fetchedUser = await _userApiService.getCurrentUser();
+      _user = fetchedUser;
+      _status = AuthStatus.authenticated;
+      _errorMessage = null;
+      notifyListeners();
+    } catch (_) {
+      // Keep current authenticated user if silent refresh fails
+    }
+  }
+
   /// Clears any transient error message.
   void clearError() {
     if (_errorMessage != null) {

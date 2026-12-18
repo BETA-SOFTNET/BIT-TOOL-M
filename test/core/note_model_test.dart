@@ -50,7 +50,7 @@ void main() {
       expect(note.title, '');
       expect(note.content, '');
       expect(note.isPinned, isFalse);
-      expect(note.color, '#A7F3D0');
+      expect(note.color, '#FFFFFF');
       expect(note.isArchived, isFalse);
       expect(note.createdAt, isNull);
       expect(note.updatedAt, isNull);
@@ -142,7 +142,7 @@ void main() {
       expect(body.containsKey('applicationName'), isFalse);
       expect(body['title'], 'New Note');
       expect(body['content'], 'New content body');
-      expect(body['color'], '#A7F3D0');
+      expect(body['color'], '#FFFFFF');
       expect(body['isPinned'], isFalse);
     });
 

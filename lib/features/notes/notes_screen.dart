@@ -141,7 +141,7 @@ class _NotesScreenState extends State<NotesScreen> {
       await provider.createNote(
         title: title.isEmpty ? 'Untitled' : title,
         content: content,
-        color: _inlineColorHex == '#FFFFFF' ? '#A7F3D0' : _inlineColorHex,
+        color: _inlineColorHex,
         isPinned: _inlineIsPinned,
         applicationName: _inlineCategory,
       );

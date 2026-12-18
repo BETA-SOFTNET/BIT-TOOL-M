@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' as riverpod;
 import 'package:provider/provider.dart';
+import '../models/user_model.dart';
 import '../providers/app_providers.dart';
 import '../providers/auth_provider.dart';
 import '../models/notification_model.dart';
@@ -14,7 +16,10 @@ import '../../features/settings/settings_screen.dart';
 import '../../features/support/help_support_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/manage_account/core/network/token_service.dart';
+import '../../features/manage_account/data/providers/account_provider.dart';
+import '../../features/manage_account/data/repositories/auth_repository.dart';
 import '../../features/manage_account/presentation/manage_account_screen.dart';
+import '../../features/storage/data/providers/storage_provider.dart';
 import '../auth/auth_storage.dart';
 
 class _SearchResultItem {
@@ -50,6 +55,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   int _previousIndex = 0;
   int _mobileNavTab = 0; // 0 = Home, 1 = Profile
   bool _mobileToolOpened = false;
+  bool _isSwitchAccountExpanded = false;
+  Future<List<Map<String, dynamic>>>? _savedAccountsFuture;
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -77,6 +84,132 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   void initState() {
     super.initState();
     _searchFocusNode.addListener(_onSearchFocusChanged);
+    _savedAccountsFuture = TokenService.getSavedAccountsFromRegistry();
+  }
+
+  void _refreshSavedAccounts() {
+    if (!mounted) return;
+    setState(() {
+      _savedAccountsFuture = TokenService.getSavedAccountsFromRegistry();
+    });
+  }
+
+  Future<void> _ensureCurrentAccountInRegistry(AuthProvider? auth) async {
+    final user = auth?.user;
+    if (user == null || user.email.trim().isEmpty) return;
+    try {
+      final token = await (auth?.authStorage ?? AuthStorage()).getToken() ??
+          await TokenService.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        await TokenService.syncWithAuth(
+          token: token,
+          email: user.email,
+          name: user.displayName,
+          avatarUrl: user.profilePictureUrl,
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleAddAnotherAccount(AuthProvider? auth) async {
+    await _ensureCurrentAccountInRegistry(auth);
+    if (!mounted) return;
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const SignInScreen()),
+    );
+    if (!mounted) return;
+    _refreshSavedAccounts();
+    if (added == true) {
+      setState(() {
+        _isSwitchAccountExpanded = false;
+        _mobileNavTab = 0;
+        _mobileToolOpened = false;
+      });
+    }
+  }
+
+  Future<void> _switchToSavedAccount(
+    Map<String, dynamic> acc,
+    AuthProvider? auth,
+  ) async {
+    final email = (acc['email']?.toString() ?? '').trim().toLowerCase();
+    final token = acc['accessToken']?.toString() ?? '';
+    final name = acc['name']?.toString() ?? '';
+    final avatar = acc['avatarUrl']?.toString() ?? '';
+    if (email.isEmpty) return;
+
+    await TokenService.switchActiveAccountSession(email);
+    if (token.isNotEmpty) {
+      final authStorage = auth?.authStorage ?? AuthStorage();
+      await authStorage.saveToken(token);
+    }
+
+    if (mounted) {
+      try {
+        final container = riverpod.ProviderScope.containerOf(
+          context,
+          listen: false,
+        );
+        await container.read(accountsProvider.notifier).switchAccount(email);
+        container.read(storageQuotaProvider.notifier).onAccountSwitched(email);
+      } catch (_) {}
+    }
+
+    if (auth != null) {
+      auth.setAuthenticatedUser(
+        UserModel(
+          id: 0,
+          email: email,
+          fullName: name.isNotEmpty ? name : email.split('@').first,
+          profilePictureUrl: avatar.isNotEmpty ? avatar : null,
+        ),
+      );
+      auth.refreshUserSilently();
+    }
+
+    if (!mounted) return;
+    _refreshSavedAccounts();
+    setState(() {
+      _isSwitchAccountExpanded = false;
+      _mobileNavTab = 0;
+      _mobileToolOpened = false;
+      _currentIndex = 0;
+    });
+  }
+
+  Future<void> _signOutCurrentAccountOnly(AuthProvider? auth) async {
+    final currentEmail = auth?.user?.email.trim().toLowerCase() ?? '';
+    if (currentEmail.isEmpty) {
+      await _signOutAllAccounts(auth);
+      return;
+    }
+
+    await AuthRepository.logoutSpecificAccount(currentEmail);
+    final remaining = await TokenService.getSavedAccountsFromRegistry();
+    final next = remaining.where((a) {
+      final e = (a['email']?.toString() ?? '').trim().toLowerCase();
+      return e.isNotEmpty && e != currentEmail;
+    }).toList();
+
+    if (next.isNotEmpty) {
+      await _switchToSavedAccount(next.first, auth);
+    } else {
+      await _signOutAllAccounts(auth);
+    }
+  }
+
+  Future<void> _signOutAllAccounts(AuthProvider? auth) async {
+    if (mounted) {
+      try {
+        final container = riverpod.ProviderScope.containerOf(
+          context,
+          listen: false,
+        );
+        container.read(accountsProvider.notifier).clear();
+      } catch (_) {}
+    }
+    await TokenService.clearAll();
+    await auth?.signOut();
   }
 
   @override
@@ -1766,16 +1899,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                 dense: true,
                                 onTap: () async {
                                   Navigator.pop(dialogContext);
-                                  final email = acc['email']?.toString() ?? '';
-                                  final token = acc['accessToken']?.toString() ?? '';
-                                  if (email.isNotEmpty) {
-                                    await TokenService.switchActiveAccountSession(email);
-                                    if (token.isNotEmpty) {
-                                      final authStorage = auth?.authStorage ?? AuthStorage();
-                                      await authStorage.saveToken(token);
-                                    }
-                                    await auth?.fetchCurrentUser();
-                                  }
+                                  await _switchToSavedAccount(acc, auth);
                                 },
                               ),
                             ],
@@ -1808,26 +1932,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                         ),
                       ),
                       dense: true,
-                      onTap: () {
+                      onTap: () async {
                         Navigator.pop(dialogContext);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const SignInScreen(),
-                          ),
-                        );
+                        await _handleAddAnotherAccount(auth);
                       },
                     ),
                     ListTile(
                       leading: Icon(
-                        Icons.logout_rounded,
+                        Icons.person_remove_outlined,
                         color: isDark
                             ? const Color(0xFF94A3B8)
                             : const Color(0xFF334155),
                         size: 20,
                       ),
                       title: Text(
-                        'Sign out of all accounts',
+                        'Sign out of this account',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1837,9 +1956,29 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                         ),
                       ),
                       dense: true,
-                      onTap: () {
+                      onTap: () async {
                         Navigator.pop(dialogContext);
-                        auth?.signOut();
+                        await _signOutCurrentAccountOnly(auth);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.logout_rounded,
+                        color: Color(0xFFEF4444),
+                        size: 20,
+                      ),
+                      title: const Text(
+                        'Sign out of all accounts',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFEF4444),
+                        ),
+                      ),
+                      dense: true,
+                      onTap: () async {
+                        Navigator.pop(dialogContext);
+                        await _signOutAllAccounts(auth);
                       },
                     ),
                     Divider(
@@ -1876,8 +2015,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   Widget build(BuildContext context) {
     final bool isWide = MediaQuery.of(context).size.width >= 900;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isOnHome = isWide
+        ? _currentIndex == 0
+        : (_mobileNavTab == 0 && !_mobileToolOpened);
 
-    return Scaffold(
+    return PopScope(
+      canPop: isOnHome,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          _mobileNavTab = 0;
+          _mobileToolOpened = false;
+          _currentIndex = 0;
+        });
+      },
+      child: Scaffold(
       key: _scaffoldKey,
       drawer: !isWide
           ? Drawer(
@@ -1940,6 +2092,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -2964,14 +3117,169 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.person_add_outlined),
-                  title: const Text('Switch or Add Account'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  leading: const Icon(Icons.swap_horiz_rounded),
+                  title: const Text('Switch another account'),
+                  trailing: Icon(
+                    _isSwitchAccountExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                  ),
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SignInScreen()),
-                    );
+                    setState(() {
+                      _isSwitchAccountExpanded = !_isSwitchAccountExpanded;
+                      if (_isSwitchAccountExpanded) {
+                        _savedAccountsFuture =
+                            TokenService.getSavedAccountsFromRegistry();
+                      }
+                    });
                   },
+                ),
+                if (_isSwitchAccountExpanded)
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _savedAccountsFuture ??
+                        TokenService.getSavedAccountsFromRegistry(),
+                    builder: (context, snapshot) {
+                      final accounts = snapshot.data ?? [];
+                      final currentEmail =
+                          user?.email.trim().toLowerCase() ?? '';
+
+                      if (accounts.isEmpty) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          color: isDark
+                              ? const Color(0xFF0F172A).withValues(alpha: 0.45)
+                              : const Color(0xFFF8FAFC),
+                          child: Text(
+                            'No other accounts added yet',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        );
+                      }
+
+                      return Material(
+                        color: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.45)
+                            : const Color(0xFFF8FAFC),
+                        child: Column(
+                          children: [
+                            for (final acc in accounts)
+                              Builder(
+                                builder: (context) {
+                                  final accEmail =
+                                      (acc['email']?.toString() ?? '').trim();
+                                  final accName =
+                                      (acc['name']?.toString() ?? '').trim();
+                                  final isCurrent =
+                                      accEmail.toLowerCase() == currentEmail &&
+                                          currentEmail.isNotEmpty;
+                                  final displayName = accName.isNotEmpty
+                                      ? accName
+                                      : (accEmail.isNotEmpty
+                                          ? accEmail.split('@').first
+                                          : 'Account');
+                                  final initial = displayName
+                                      .substring(0, 1)
+                                      .toUpperCase();
+
+                                  return ListTile(
+                                    dense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 2,
+                                    ),
+                                    leading: CircleAvatar(
+                                      radius: 15,
+                                      backgroundColor: isCurrent
+                                          ? const Color(0xFF2563EB)
+                                          : const Color(0xFF64748B),
+                                      child: Text(
+                                        initial,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      displayName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      accEmail,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    trailing: isCurrent
+                                        ? Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFDCFCE7),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: const Text(
+                                              'Active',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF15803D),
+                                              ),
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.arrow_forward_ios_rounded,
+                                            size: 14,
+                                          ),
+                                    onTap: isCurrent
+                                        ? null
+                                        : () => _switchToSavedAccount(
+                                              acc,
+                                              authProvider,
+                                            ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                Divider(
+                  height: 1,
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_add_outlined),
+                  title: const Text('Add another account'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _handleAddAnotherAccount(authProvider),
                 ),
                 Divider(
                   height: 1,
@@ -2999,15 +3307,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
                   ),
                   ListTile(
+                    leading: const Icon(Icons.person_remove_outlined),
+                    title: const Text('Sign out of this account'),
+                    onTap: () => _signOutCurrentAccountOnly(authProvider),
+                  ),
+                  Divider(
+                    height: 1,
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
                     title: const Text(
-                      'Sign Out',
+                      'Sign out of all accounts',
                       style: TextStyle(color: Color(0xFFEF4444)),
                     ),
-                    onTap: () async {
-                      await TokenService.clearTokens();
-                      await authProvider?.signOut();
-                    },
+                    onTap: () => _signOutAllAccounts(authProvider),
                   ),
                 ],
               ],
