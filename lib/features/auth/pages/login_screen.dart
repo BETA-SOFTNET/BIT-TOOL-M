@@ -94,6 +94,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               .trim()
               .toLowerCase();
 
+      // Ensure AuthStorage is synced with the newly saved token before fetchCurrentUser
+      try {
+        final authProv = provider.Provider.of<app_auth.AuthProvider>(
+          context,
+          listen: false,
+        );
+        final latestToken = await TokenService.getAccessToken();
+        if (latestToken != null && latestToken.isNotEmpty) {
+          await authProv.authStorage.saveToken(latestToken);
+        }
+      } catch (_) {}
+
       // Instantly set logged in state
       ref.read(authProvider.notifier).login();
 

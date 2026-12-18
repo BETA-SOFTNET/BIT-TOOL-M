@@ -146,7 +146,12 @@ void main() {
         // Verify mobile mode does not render the wide desktop search box
         expect(find.byKey(const ValueKey('HeaderSearchField')), findsNothing);
 
-        // Switch to Notes tab (index 2)
+        // Verify mobile Home dashboard & Home/Profile bottom nav render properly
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+        expect(find.text('What would you like to do today?'), findsOneWidget);
+
+        // Open Notes from Home dashboard
         await tester.tap(find.byIcon(Icons.description_outlined));
         await tester.pumpAndSettle();
         final err = tester.takeException();
@@ -156,23 +161,36 @@ void main() {
         expect(err, isNull);
         expect(find.text('Mobile responsive note'), findsOneWidget);
 
-        // Switch to Contacts tab (index 3)
+        // Return to Home and open Contacts
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.people_outline_rounded));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Alexander Montgomery'), findsOneWidget);
 
-        // Switch to Calendar tab (index 1)
+        // Return to Home and open Calendar
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.calendar_today_outlined));
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
         expect(find.text('AGENDA'), findsOneWidget);
 
-        // Switch to Keyboard tab (index 4)
+        // Return to Home and open Keyboard
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byIcon(Icons.keyboard_outlined));
         await tester.tap(find.byIcon(Icons.keyboard_outlined));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Keyboard'), findsWidgets);
+
+        // Open Profile tab
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Switch or Add Account'), findsOneWidget);
       });
     }
 

@@ -44,8 +44,11 @@ class ResponsiveShell extends StatefulWidget {
 }
 
 class _ResponsiveShellState extends State<ResponsiveShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
   int _previousIndex = 0;
+  int _mobileNavTab = 0; // 0 = Home, 1 = Profile
+  bool _mobileToolOpened = false;
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -104,7 +107,16 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     if (_currentIndex != index && _currentIndex != 5) {
       _previousIndex = _currentIndex;
     }
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      if (index < 5) {
+        _mobileNavTab = 0;
+        _mobileToolOpened = true;
+      } else if (index == 5) {
+        _mobileNavTab = 1;
+        _mobileToolOpened = true;
+      }
+    });
   }
 
   void _showSearchOverlay() {
@@ -1852,6 +1864,14 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: !isWide
+          ? Drawer(
+              width: 260,
+              backgroundColor: isDark ? const Color(0xFF131A2B) : Colors.white,
+              child: SafeArea(child: _buildSidebar(isDark, inDrawer: true)),
+            )
+          : null,
       backgroundColor: isDark
           ? const Color(0xFF0E131F)
           : const Color(0xFFF8FAFC),
@@ -1885,8 +1905,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                       children: [
                         Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: _buildScreen(_currentIndex),
+                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                            child: _buildMobileBody(isDark),
                           ),
                         ),
                         _buildBottomNav(isDark),
@@ -1914,29 +1934,60 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       ),
       child: Row(
         children: [
-          // Logo & App Name (or Back Arrow when on Settings on mobile)
-          if (!isWide && _currentIndex == 5) ...[
+          // Logo & App Name (or Back Arrow when inside a tool/Settings on mobile)
+          if (!isWide && (_mobileToolOpened || _currentIndex == 5)) ...[
             IconButton(
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              visualDensity: VisualDensity.compact,
               icon: Icon(
                 Icons.arrow_back_rounded,
                 color: isDark ? Colors.white : const Color(0xFF0F172A),
               ),
               tooltip: 'Back',
               onPressed: () {
-                _switchTab(_previousIndex);
+                setState(() {
+                  if (_currentIndex == 5) {
+                    _mobileNavTab = 1;
+                    _mobileToolOpened = false;
+                    _currentIndex = _previousIndex;
+                  } else {
+                    _mobileNavTab = 0;
+                    _mobileToolOpened = false;
+                  }
+                });
               },
             ),
             const SizedBox(width: 4),
-            Text(
-              'Settings',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                letterSpacing: -0.2,
+            Flexible(
+              child: Text(
+                _currentIndex == 5
+                    ? 'Settings'
+                    : (_currentIndex < _titles.length ? _titles[_currentIndex] : 'Bit tool'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
           ] else ...[
+            if (!isWide)
+              IconButton(
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.menu_rounded,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  size: 22,
+                ),
+                tooltip: 'Menu',
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2274,17 +2325,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     );
   }
 
-  Widget _buildSidebar(bool isDark) {
+  Widget _buildSidebar(bool isDark, {bool inDrawer = false}) {
     return Container(
-      width: 220,
+      width: inDrawer ? double.infinity : 220,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A2B) : Colors.white,
-        border: Border(
-          right: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1,
-          ),
-        ),
+        border: inDrawer
+            ? null
+            : Border(
+                right: BorderSide(
+                  color: isDark
+                      ? const Color(0xFF1E293B)
+                      : const Color(0xFFE2E8F0),
+                  width: 1,
+                ),
+              ),
       ),
       child: Column(
         children: [
@@ -2302,7 +2357,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     vertical: 3,
                   ),
                   child: InkWell(
-                    onTap: () => _switchTab(i),
+                    onTap: () {
+                      if (inDrawer) Navigator.of(context).pop();
+                      _switchTab(i);
+                    },
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -2312,18 +2370,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? (isDark
-                                  ? const Color(
-                                      0xFF2563EB,
-                                    ).withValues(alpha: 0.22)
-                                  : const Color(0xFFEFF6FF))
+                                  ? const Color(0xFF2563EB).withValues(alpha: 0.22)
+                                  : const Color(0xFFE8EFFC))
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
-                        border: isSelected
-                            ? Border.all(
-                                color: const Color(0xFF3B82F6),
-                                width: 1.5,
-                              )
-                            : null,
                       ),
                       child: Row(
                         children: [
@@ -2332,7 +2382,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                             color: isSelected
                                 ? (isDark
                                       ? const Color(0xFF60A5FA)
-                                      : const Color(0xFF2563EB))
+                                      : const Color(0xFF1D4ED8))
                                 : (isDark
                                       ? const Color(0xFF94A3B8)
                                       : const Color(0xFF64748B)),
@@ -2350,10 +2400,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                 color: isSelected
                                     ? (isDark
                                           ? const Color(0xFF60A5FA)
-                                          : const Color(0xFF2563EB))
+                                          : const Color(0xFF1D4ED8))
                                     : (isDark
                                           ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF475569)),
+                                          : const Color(0xFF334155)),
                               ),
                             ),
                           ),
@@ -2371,7 +2421,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             height: 1,
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
 
           _buildSidebarSecondaryItem(
             isDark: isDark,
@@ -2379,6 +2429,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             title: 'Settings',
             isSelected: _currentIndex == 5,
             onTap: () {
+              if (inDrawer) Navigator.of(context).pop();
               _switchTab(5);
             },
           ),
@@ -2388,6 +2439,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             title: 'Help & Support',
             isSelected: false,
             onTap: () {
+              if (inDrawer) Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Help & Support opened'),
@@ -2396,7 +2448,45 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               );
             },
           ),
-
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Privacy Policy',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    '•',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF94A3B8),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Terms',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
         ],
       ),
@@ -2463,71 +2553,443 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     );
   }
 
+  Widget _buildMobileBody(bool isDark) {
+    if (_mobileNavTab == 1) {
+      if (_mobileToolOpened && _currentIndex == 5) {
+        return const SettingsScreen();
+      }
+      return _buildMobileProfileView(isDark);
+    }
+    if (_mobileToolOpened) {
+      return _buildScreen(_currentIndex);
+    }
+    return _buildMobileHomeDashboard(isDark);
+  }
+
+  Widget _buildMobileHomeDashboard(bool isDark) {
+    final authProvider = _getAuthProvider(listen: true);
+    final user = authProvider?.user;
+    final greetingName = (user?.displayName.isNotEmpty == true)
+        ? user!.displayName
+        : (user?.email.isNotEmpty == true ? user!.email : 'there');
+
+    final tools = [
+      (
+        title: 'Calculator',
+        subtitle: 'Business & Scientific',
+        icon: Icons.calculate_outlined,
+        color: const Color(0xFF2563EB),
+        tint: const Color(0xFFEFF6FF),
+        index: 0,
+      ),
+      (
+        title: 'Calendar',
+        subtitle: 'Manage your schedule',
+        icon: Icons.calendar_today_outlined,
+        color: const Color(0xFF8B5CF6),
+        tint: const Color(0xFFF5F3FF),
+        index: 1,
+      ),
+      (
+        title: 'Contacts',
+        subtitle: 'Address book',
+        icon: Icons.people_outline_rounded,
+        color: const Color(0xFF10B981),
+        tint: const Color(0xFFECFDF5),
+        index: 3,
+      ),
+      (
+        title: 'Notes',
+        subtitle: 'Multilingual support',
+        icon: Icons.description_outlined,
+        color: const Color(0xFFEA580C),
+        tint: const Color(0xFFFFF7ED),
+        index: 2,
+      ),
+      (
+        title: 'Keyboard',
+        subtitle: 'Custom inputs',
+        icon: Icons.keyboard_outlined,
+        color: const Color(0xFF4F46E5),
+        tint: const Color(0xFFEEF2FF),
+        index: 4,
+      ),
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Welcome back, $greetingName',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'What would you like to do today?',
+            style: TextStyle(
+              fontSize: 13.5,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final crossAxisCount = constraints.maxWidth < 310 ? 1 : 2;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: crossAxisCount == 1 ? 2.6 : 1.25,
+                ),
+                itemCount: tools.length,
+                itemBuilder: (context, idx) {
+                  final tool = tools[idx];
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _currentIndex = tool.index;
+                          _mobileNavTab = 0;
+                          _mobileToolOpened = true;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF131A2B) : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? tool.color.withValues(alpha: 0.18)
+                                    : tool.tint,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(tool.icon, color: tool.color, size: 20),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  tool.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tool.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileProfileView(bool isDark) {
+    final authProvider = _getAuthProvider(listen: true);
+    final user = authProvider?.user;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF131A2B) : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                UserAvatar(user: user, radius: 34, fontSize: 22),
+                const SizedBox(height: 12),
+                Text(
+                  user?.displayName ?? 'Guest User',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  user?.email ?? 'Sign in to sync your tools & account',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () {
+                      if (user != null) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ManageAccountScreen(),
+                          ),
+                        );
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                        );
+                      }
+                    },
+                    child: Text(
+                      user != null ? 'Manage your Account' : 'Sign In',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Material(
+            color: isDark ? const Color(0xFF131A2B) : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.person_add_outlined),
+                  title: const Text('Switch or Add Account'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SignInScreen()),
+                    );
+                  },
+                ),
+                Divider(
+                  height: 1,
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: const Text('Settings'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _switchTab(5),
+                ),
+                if (user != null) ...[
+                  Divider(
+                    height: 1,
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
+                    title: const Text(
+                      'Sign Out',
+                      style: TextStyle(color: Color(0xFFEF4444)),
+                    ),
+                    onTap: () async {
+                      await TokenService.clearTokens();
+                      await authProvider?.signOut();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBottomNav(bool isDark) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A2B) : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF131A2B) : Colors.white,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _buildFloatingNavPill(
+                isDark: isDark,
+                icon: Icons.home_outlined,
+                activeIcon: Icons.home_rounded,
+                label: 'Home',
+                isSelected: _mobileNavTab == 0,
+                onTap: () {
+                  setState(() {
+                    _mobileNavTab = 0;
+                    _mobileToolOpened = false;
+                  });
+                },
+              ),
+              _buildFloatingNavPill(
+                isDark: isDark,
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Profile',
+                isSelected: _mobileNavTab == 1,
+                onTap: () {
+                  setState(() {
+                    _mobileNavTab = 1;
+                    _mobileToolOpened = false;
+                  });
+                },
+              ),
+            ],
           ),
         ),
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 60,
+    );
+  }
+
+  Widget _buildFloatingNavPill({
+    required bool isDark,
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    const activeBlue = Color(0xFF2563EB);
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(26),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? activeBlue : Colors.transparent,
+            borderRadius: BorderRadius.circular(26),
+          ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(_titles.length, (i) {
-              final isSelected = _currentIndex == i;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => _switchTab(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _icons[i],
-                        color: isSelected
-                            ? (isDark
-                                  ? const Color(0xFF60A5FA)
-                                  : const Color(0xFF2563EB))
-                            : (isDark
-                                  ? const Color(0xFF64748B)
-                                  : const Color(0xFF64748B)),
-                        size: 22,
-                      ),
-                      const SizedBox(height: 3),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            _titles[i],
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? (isDark
-                                        ? const Color(0xFF60A5FA)
-                                        : const Color(0xFF2563EB))
-                                  : (isDark
-                                        ? const Color(0xFF94A3B8)
-                                        : const Color(0xFF64748B)),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                size: 20,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                    color: isSelected
+                        ? Colors.white
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                   ),
                 ),
-              );
-            }),
+              ),
+            ],
           ),
         ),
       ),

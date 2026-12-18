@@ -201,6 +201,11 @@ class TokenService {
     cachedAccessToken = accessToken;
     await _safeWrite(key: _kAccess, value: accessToken);
     await _safeWrite(key: _kRefresh, value: refreshToken);
+    try {
+      await AuthStorage()
+          .saveToken(accessToken)
+          .timeout(const Duration(milliseconds: 500));
+    } catch (_) {}
   }
 
   static Future<void> clearTokens() async {
@@ -209,6 +214,11 @@ class TokenService {
     await _safeDelete(key: _kRefresh);
     await _safeDelete(key: _kEmail);
     await _safeDelete(key: _kName);
+    try {
+      await AuthStorage()
+          .removeToken()
+          .timeout(const Duration(milliseconds: 500));
+    } catch (_) {}
   }
 
   static Future<void> saveUserInfo({
