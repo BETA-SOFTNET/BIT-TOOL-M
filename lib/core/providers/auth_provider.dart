@@ -25,6 +25,7 @@ class AuthProvider extends ChangeNotifier {
   UserModel? _user;
   String? _errorMessage;
   bool _isInitializing = false;
+  bool _isInitialized = false;
   Future<void>? _pendingFetch;
 
   AuthProvider({AuthStorage? authStorage, UserApiService? userApiService})
@@ -38,6 +39,7 @@ class AuthProvider extends ChangeNotifier {
   UserModel? get user => _user;
   String? get errorMessage => _errorMessage;
 
+  bool get isInitialized => _isInitialized;
   bool get isAuthenticated =>
       _status == AuthStatus.authenticated && _user != null;
   bool get isLoading => _status == AuthStatus.authenticating;
@@ -90,6 +92,8 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     } finally {
       _isInitializing = false;
+      _isInitialized = true;
+      notifyListeners();
     }
   }
 
@@ -207,6 +211,15 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  /// Directly sets an authenticated user (e.g. after login response) and marks initialized.
+  void setAuthenticatedUser(UserModel user) {
+    _user = user;
+    _status = AuthStatus.authenticated;
+    _errorMessage = null;
+    _isInitialized = true;
+    notifyListeners();
   }
 
   /// Clears any transient error message.

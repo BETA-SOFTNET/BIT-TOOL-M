@@ -1017,6 +1017,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Navigator.pop(dialogCtx);
               await authProvider?.signOut();
               if (mounted) {
+                Navigator.of(context).popUntil((route) => route.isFirst);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Successfully signed out'),

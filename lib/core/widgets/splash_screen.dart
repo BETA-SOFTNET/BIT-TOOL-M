@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
-import 'responsive_shell.dart';
+import 'auth_gate.dart';
 
 class SplashScreen extends StatefulWidget {
   final Duration duration;
@@ -54,7 +54,7 @@ class _SplashScreenState extends State<SplashScreen>
           pageBuilder: (context, animation, secondaryAnimation) {
             return FadeTransition(
               opacity: animation,
-              child: widget.nextScreen ?? const ResponsiveShell(),
+              child: widget.nextScreen ?? const AuthGate(),
             );
           },
         ),

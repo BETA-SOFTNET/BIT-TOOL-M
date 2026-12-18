@@ -131,6 +131,23 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     });
   }
 
+  void _showFloatingSnackBar(
+    String message, {
+    Color backgroundColor = const Color(0xFF2563EB),
+  }) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isNarrow = screenWidth < 600;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.inter()),
+        backgroundColor: backgroundColor,
+        behavior: SnackBarBehavior.floating,
+        margin: isNarrow ? const EdgeInsets.all(16) : null,
+        width: isNarrow ? null : 360,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isMobileDevice = !kIsWeb &&
@@ -231,9 +248,6 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
   Widget _buildMobileStorageTabBar() {
     final tabs = [
       (_StorageTab.home, LucideIcons.home, 'Home'),
-      (_StorageTab.bnxMail, LucideIcons.mail, 'Bnx mail'),
-      (_StorageTab.cliks, LucideIcons.messageSquare, 'Cliks'),
-      (_StorageTab.cliksBusiness, LucideIcons.briefcase, 'Cliks Business'),
       (_StorageTab.storageUsage, LucideIcons.pieChart, 'Usage'),
       (_StorageTab.recycleBin, LucideIcons.trash2, 'Recycle Bin'),
       (_StorageTab.manageApps, LucideIcons.layoutGrid, 'Manage Apps'),
@@ -895,6 +909,365 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
     }
   }
 
+  Widget _buildResponsiveSummaryStatsCard({
+    required double progress,
+    required Color ringColor,
+    required Color trackColor,
+    required String percentageText,
+    required String usedValue,
+    required Color usedColor,
+    required String usedSubtext,
+    required String availableValue,
+    required String totalCapacityValue,
+    required String statusText,
+    required Color statusColor,
+    required String statusDescription,
+    bool isMobile = false,
+  }) {
+    final donutWidget = SizedBox(
+      width: isMobile ? 80 : 90,
+      height: isMobile ? 80 : 90,
+      child: CustomPaint(
+        painter: _DonutRingPainter(
+          progress: progress,
+          color: ringColor,
+          trackColor: trackColor,
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                percentageText,
+                style: GoogleFonts.inter(
+                  fontSize: isMobile ? 16 : 18,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF0F172A),
+                  height: 1.0,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'USED',
+                style: GoogleFonts.inter(
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF64748B),
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 650) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    donutWidget,
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            usedValue,
+                            style: GoogleFonts.inter(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: usedColor,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'USED',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            usedSubtext,
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            availableValue,
+                            style: GoogleFonts.inter(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF10B981),
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'AVAILABLE',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            totalCapacityValue,
+                            style: GoogleFonts.inter(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF0F172A),
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'TOTAL CAPACITY',
+                            style: GoogleFonts.inter(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: statusColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        statusText,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: statusColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          statusDescription,
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF64748B),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              donutWidget,
+              const SizedBox(width: 28),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      usedValue,
+                      style: GoogleFonts.inter(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: usedColor,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'USED',
+                      style: GoogleFonts.inter(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF64748B),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      usedSubtext,
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      availableValue,
+                      style: GoogleFonts.inter(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF10B981),
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'AVAILABLE',
+                      style: GoogleFonts.inter(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF64748B),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      totalCapacityValue,
+                      style: GoogleFonts.inter(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF0F172A),
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'TOTAL CAPACITY',
+                      style: GoogleFonts.inter(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF64748B),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          statusText,
+                          style: GoogleFonts.inter(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: statusColor,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      statusDescription,
+                      style: GoogleFonts.inter(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF64748B),
+                        height: 1.25,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // VIEW 1: CLIKS BUSINESS STORAGE (Image 1 & 4)
   // ═══════════════════════════════════════════════════════════════
@@ -1053,215 +1426,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         ],
 
         // ─── SUMMARY STATS CARD ───
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final statsRow = Row(
-                children: [
-                  // Circular Donut Progress Meter
-                  SizedBox(
-                    width: 90,
-                    height: 90,
-                    child: CustomPaint(
-                      painter: _DonutRingPainter(
-                        progress: (isLoading || isError || quota == null) ? 0.0 : quota.fraction,
-                        color: const Color(0xFF6366F1),
-                        trackColor: const Color(0xFFEDE9FE),
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              (isLoading || isError || quota == null) ? '--' : quota.percentageFormatted,
-                              style: GoogleFonts.inter(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF0F172A),
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'USED',
-                              style: GoogleFonts.inter(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 28),
-
-                  // Stat 1: USED
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Loading...' : quota.usedFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF7C3AED),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'USED',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Calculating...' : '${quota.percentageFormatted} Used',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 2: AVAILABLE
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Loading...' : quota.availableFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF10B981),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'AVAILABLE',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 3: TOTAL CAPACITY
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Loading...' : quota.limitFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'TOTAL CAPACITY',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 4: Dynamic Status
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: (isLoading || isError || quota == null) ? const Color(0xFF94A3B8) : quota.statusColor,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              (isLoading || isError || quota == null) ? 'Updating' : quota.status,
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: (isLoading || isError || quota == null) ? const Color(0xFF94A3B8) : quota.statusColor,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          (isLoading || isError || quota == null) ? 'UPDATING STORAGE STATUS...' : quota.statusDescription,
-                          style: GoogleFonts.inter(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            height: 1.25,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              if (constraints.maxWidth < 650) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 650),
-                    child: statsRow,
-                  ),
-                );
-              }
-              return statsRow;
-            },
-          ),
+        _buildResponsiveSummaryStatsCard(
+          progress: (isLoading || isError || quota == null) ? 0.0 : quota.fraction,
+          ringColor: const Color(0xFF6366F1),
+          trackColor: const Color(0xFFEDE9FE),
+          percentageText: (isLoading || isError || quota == null) ? '--' : quota.percentageFormatted,
+          usedValue: (isLoading || isError || quota == null) ? 'Loading...' : quota.usedFormatted,
+          usedColor: const Color(0xFF7C3AED),
+          usedSubtext: (isLoading || isError || quota == null) ? 'Calculating...' : '${quota.percentageFormatted} Used',
+          availableValue: (isLoading || isError || quota == null) ? 'Loading...' : quota.availableFormatted,
+          totalCapacityValue: (isLoading || isError || quota == null) ? 'Loading...' : quota.limitFormatted,
+          statusText: (isLoading || isError || quota == null) ? 'Updating' : quota.status,
+          statusColor: (isLoading || isError || quota == null) ? const Color(0xFF94A3B8) : quota.statusColor,
+          statusDescription: (isLoading || isError || quota == null) ? 'UPDATING STORAGE STATUS...' : quota.statusDescription,
+          isMobile: isMobile,
         ),
 
         const SizedBox(height: 24),
@@ -3611,215 +3789,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         ],
 
         // ─── SUMMARY STATS CARD ───
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final statsRow = Row(
-                children: [
-                  // Circular Donut Progress Meter
-                  SizedBox(
-                    width: 90,
-                    height: 90,
-                    child: CustomPaint(
-                      painter: _DonutRingPainter(
-                        progress: (isLoading || isError || quota == null) ? 0.0 : quota.fraction,
-                        color: const Color(0xFF2563EB),
-                        trackColor: const Color(0xFFDBEAFE),
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              (isLoading || isError || quota == null) ? '--' : quota.percentageFormatted,
-                              style: GoogleFonts.inter(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF0F172A),
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'USED',
-                              style: GoogleFonts.inter(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 28),
-
-                  // Stat 1: USED
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Loading...' : quota.usedFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF2563EB),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'USED',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Calculating...' : '${quota.percentageFormatted} Used',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 2: AVAILABLE
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Loading...' : quota.availableFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF10B981),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'AVAILABLE',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 3: TOTAL CAPACITY
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (isLoading || isError || quota == null) ? 'Loading...' : quota.limitFormatted,
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'TOTAL CAPACITY',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 4: Dynamic Status
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: (isLoading || isError || quota == null) ? const Color(0xFF94A3B8) : quota.statusColor,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              (isLoading || isError || quota == null) ? 'Updating' : quota.status,
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: (isLoading || isError || quota == null) ? const Color(0xFF94A3B8) : quota.statusColor,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          (isLoading || isError || quota == null) ? 'UPDATING STORAGE STATUS...' : quota.statusDescription,
-                          style: GoogleFonts.inter(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            height: 1.25,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              if (constraints.maxWidth < 650) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 650),
-                    child: statsRow,
-                  ),
-                );
-              }
-              return statsRow;
-            },
-          ),
+        _buildResponsiveSummaryStatsCard(
+          progress: (isLoading || isError || quota == null) ? 0.0 : quota.fraction,
+          ringColor: const Color(0xFF2563EB),
+          trackColor: const Color(0xFFDBEAFE),
+          percentageText: (isLoading || isError || quota == null) ? '--' : quota.percentageFormatted,
+          usedValue: (isLoading || isError || quota == null) ? 'Loading...' : quota.usedFormatted,
+          usedColor: const Color(0xFF2563EB),
+          usedSubtext: (isLoading || isError || quota == null) ? 'Calculating...' : '${quota.percentageFormatted} Used',
+          availableValue: (isLoading || isError || quota == null) ? 'Loading...' : quota.availableFormatted,
+          totalCapacityValue: (isLoading || isError || quota == null) ? 'Loading...' : quota.limitFormatted,
+          statusText: (isLoading || isError || quota == null) ? 'Updating' : quota.status,
+          statusColor: (isLoading || isError || quota == null) ? const Color(0xFF94A3B8) : quota.statusColor,
+          statusDescription: (isLoading || isError || quota == null) ? 'UPDATING STORAGE STATUS...' : quota.statusDescription,
+          isMobile: isMobile,
         ),
 
         const SizedBox(height: 24),
@@ -4234,215 +4217,20 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
         const SizedBox(height: 24),
 
         // ─── SUMMARY STATS CARD ───
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final statsRow = Row(
-                children: [
-                  // Circular Donut Progress Meter (56% USED)
-                  SizedBox(
-                    width: 90,
-                    height: 90,
-                    child: CustomPaint(
-                      painter: _DonutRingPainter(
-                        progress: 0.56,
-                        color: const Color(0xFF0D9488),
-                        trackColor: const Color(0xFFCCFBF1),
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '56%',
-                              style: GoogleFonts.inter(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF0F172A),
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'USED',
-                              style: GoogleFonts.inter(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 28),
-
-                  // No Cliks quota API — demo placeholder (Stat 1: USED)
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '570.00 MB',
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0D9488),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'USED',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '56% Used',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 2: 454.00 MB AVAILABLE
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '454.00 MB',
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF10B981),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'AVAILABLE',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // No Cliks quota API — demo placeholder (Stat 3: TOTAL CAPACITY)
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '1.00 GB',
-                          style: GoogleFonts.inter(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF0F172A),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'TOTAL CAPACITY',
-                          style: GoogleFonts.inter(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Stat 4: Healthy
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF10B981),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Healthy',
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF10B981),
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'PLENTY OF SPACE AVAILABLE',
-                          style: GoogleFonts.inter(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF64748B),
-                            height: 1.25,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              if (constraints.maxWidth < 650) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 650),
-                    child: statsRow,
-                  ),
-                );
-              }
-              return statsRow;
-            },
-          ),
+        _buildResponsiveSummaryStatsCard(
+          progress: 0.56,
+          ringColor: const Color(0xFF0D9488),
+          trackColor: const Color(0xFFCCFBF1),
+          percentageText: '56%',
+          usedValue: '570.00 MB',
+          usedColor: const Color(0xFF0D9488),
+          usedSubtext: '56% Used',
+          availableValue: '454.00 MB',
+          totalCapacityValue: '1.00 GB',
+          statusText: 'Healthy',
+          statusColor: const Color(0xFF10B981),
+          statusDescription: 'PLENTY OF SPACE AVAILABLE',
+          isMobile: isMobile,
         ),
 
         const SizedBox(height: 24),
@@ -4462,113 +4250,116 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ],
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: isMobile ? const BouncingScrollPhysics() : const NeverScrollableScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: isMobile ? 540 : 0),
-              child: SizedBox(
-                width: isMobile ? 540 : null,
-                child: Column(
-                  children: [
-                    // Header Row
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 4,
-                            child: Text(
-                              'Typical Storage Share',
-                              style: GoogleFonts.inter(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0F172A),
-                              ),
+          child: Builder(
+            builder: (context) {
+              final tableColumn = Column(
+                children: [
+                  // Header Row
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 4,
+                          child: Text(
+                            'Typical Storage Share',
+                            style: GoogleFonts.inter(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF0F172A),
                             ),
                           ),
-                          Expanded(
-                            flex: 3,
-                            child: Text(
-                              'TYPICAL STORAGE SHARE',
-                              style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.5,
-                              ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            'TYPICAL STORAGE SHARE',
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
                             ),
                           ),
-                          Expanded(
-                            flex: 5,
-                            child: Text(
-                              'MAIN FILE TYPES',
-                              style: GoogleFonts.inter(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF64748B),
-                                letterSpacing: 0.5,
-                              ),
+                        ),
+                        Expanded(
+                          flex: 5,
+                          child: Text(
+                            'MAIN FILE TYPES',
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF64748B),
+                              letterSpacing: 0.5,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                  ),
+                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
 
-                    // Category Share Rows
-                    _buildCliksShareRow(
-                      dotColor: const Color(0xFF2563EB),
-                      name: 'Books & Accounting',
-                      percent: '35%',
-                      badgeBg: const Color(0xFFEFF6FF),
-                      badgeText: const Color(0xFF2563EB),
-                      fileTypes: 'Sales Invoices, Purchase Bills, Money Trackers',
-                    ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                  // Category Share Rows
+                  _buildCliksShareRow(
+                    dotColor: const Color(0xFF2563EB),
+                    name: 'Books & Accounting',
+                    percent: '35%',
+                    badgeBg: const Color(0xFFEFF6FF),
+                    badgeText: const Color(0xFF2563EB),
+                    fileTypes: 'Sales Invoices, Purchase Bills, Money Trackers',
+                  ),
+                  const Divider(height: 1, color: Color(0xFFF8FAFC)),
 
-                    _buildCliksShareRow(
-                      dotColor: const Color(0xFF10B981),
-                      name: 'Finance & Investments',
-                      percent: '25%',
-                      badgeBg: const Color(0xFFECFDF5),
-                      badgeText: const Color(0xFF059669),
-                      fileTypes: 'Wallet Statements, Bank Accounts, Portfolio Docs',
-                    ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                  _buildCliksShareRow(
+                    dotColor: const Color(0xFF10B981),
+                    name: 'Finance & Investments',
+                    percent: '25%',
+                    badgeBg: const Color(0xFFECFDF5),
+                    badgeText: const Color(0xFF059669),
+                    fileTypes: 'Wallet Statements, Bank Accounts, Portfolio Docs',
+                  ),
+                  const Divider(height: 1, color: Color(0xFFF8FAFC)),
 
-                    _buildCliksShareRow(
-                      dotColor: const Color(0xFF8B5CF6),
-                      name: 'Tax & Deductions',
-                      percent: '20%',
-                      badgeBg: const Color(0xFFF5F3FF),
-                      badgeText: const Color(0xFF7C3AED),
-                      fileTypes: 'ITR Worksheets, Form 16, Audit Files',
-                    ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                  _buildCliksShareRow(
+                    dotColor: const Color(0xFF8B5CF6),
+                    name: 'Tax & Deductions',
+                    percent: '20%',
+                    badgeBg: const Color(0xFFF5F3FF),
+                    badgeText: const Color(0xFF7C3AED),
+                    fileTypes: 'ITR Worksheets, Form 16, Audit Files',
+                  ),
+                  const Divider(height: 1, color: Color(0xFFF8FAFC)),
 
-                    _buildCliksShareRow(
-                      dotColor: const Color(0xFFF59E0B),
-                      name: 'People & Reminders',
-                      percent: '10%',
-                      badgeBg: const Color(0xFFFFFBEB),
-                      badgeText: const Color(0xFFD97706),
-                      fileTypes: 'Contact Records, Reminders, Debt Statements',
-                    ),
-                    const Divider(height: 1, color: Color(0xFFF8FAFC)),
+                  _buildCliksShareRow(
+                    dotColor: const Color(0xFFF59E0B),
+                    name: 'People & Reminders',
+                    percent: '10%',
+                    badgeBg: const Color(0xFFFFFBEB),
+                    badgeText: const Color(0xFFD97706),
+                    fileTypes: 'Contact Records, Reminders, Debt Statements',
+                  ),
+                  const Divider(height: 1, color: Color(0xFFF8FAFC)),
 
-                    _buildCliksShareRow(
-                      dotColor: const Color(0xFF0284C7),
-                      name: 'Social & Media',
-                      percent: '10%',
-                      badgeBg: const Color(0xFFF0F9FF),
-                      badgeText: const Color(0xFF0284C7),
-                      fileTypes: 'Profile Photos, Media Posts, Trading Attachments',
-                    ),
-                  ],
+                  _buildCliksShareRow(
+                    dotColor: const Color(0xFF0284C7),
+                    name: 'Social & Media',
+                    percent: '10%',
+                    badgeBg: const Color(0xFFF0F9FF),
+                    badgeText: const Color(0xFF0284C7),
+                    fileTypes: 'Profile Photos, Media Posts, Trading Attachments',
+                  ),
+                ],
+              );
+              if (!isMobile) return tableColumn;
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: SizedBox(
+                  width: 540,
+                  child: tableColumn,
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
 
@@ -5912,12 +5703,14 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              _manageAppsStatusText,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF059669),
+            Expanded(
+              child: Text(
+                _manageAppsStatusText,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF059669),
+                ),
               ),
             ),
           ],
@@ -6007,13 +5800,17 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Unallocated Space:',
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            color: const Color(0xFF64748B),
+                        Flexible(
+                          child: Text(
+                            'Unallocated Space:',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: const Color(0xFF64748B),
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '2 GB',
                           style: GoogleFonts.inter(
@@ -6167,55 +5964,51 @@ class _MacOsStoragePageState extends ConsumerState<MacOsStoragePage> {
 
         const SizedBox(height: 32),
 
-        // Bottom Save Changes Button (Right-aligned)
+        // Bottom Save Changes Button
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+          mainAxisAlignment: isMobile ? MainAxisAlignment.center : MainAxisAlignment.end,
           children: [
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _manageAppsStatusText = 'Preferences saved successfully';
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'App quota limits and storage boundaries saved.',
-                      style: GoogleFonts.inter(),
-                    ),
-                    backgroundColor: const Color(0xFF2563EB),
-                    behavior: SnackBarBehavior.floating,
-                    width: 380,
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.save, size: 16, color: Colors.white),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Save Changes',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
+            Expanded(
+              flex: isMobile ? 1 : 0,
+              child: InkWell(
+                onTap: () {
+                  setState(() {
+                    _manageAppsStatusText = 'Preferences saved successfully';
+                  });
+                  _showFloatingSnackBar(
+                    'App quota limits and storage boundaries saved.',
+                  );
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: isMobile ? MainAxisSize.max : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(LucideIcons.save, size: 16, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Save Changes',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

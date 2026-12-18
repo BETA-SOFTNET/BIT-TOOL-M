@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart' as provider;
+import '../../../core/models/user_model.dart' as core_user;
 import '../../../core/providers/auth_provider.dart' as app_auth;
 import '../../manage_account/core/network/token_service.dart';
 import '../../manage_account/data/repositories/user_repository.dart';
@@ -166,12 +167,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           );
           if (mounted) {
             try {
-              await provider.Provider.of<app_auth.AuthProvider>(
+              final authProv = provider.Provider.of<app_auth.AuthProvider>(
                 context,
                 listen: false,
-              ).fetchCurrentUser();
+              );
+              await authProv.fetchCurrentUser();
+              if (!authProv.isAuthenticated && newEmail.isNotEmpty) {
+                authProv.setAuthenticatedUser(
+                  core_user.UserModel(
+                    id: 0,
+                    email: newEmail,
+                    fullName: user?.name,
+                    accountType: user?.accountType,
+                    profilePictureUrl: user?.avatarUrl,
+                    phoneNumber: user?.phone,
+                    recoveryEmail: user?.recoveryEmail,
+                  ),
+                );
+              }
             } catch (_) {}
-            if (mounted) Navigator.of(context).pop(onboardResult ?? true);
+            if (mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop(onboardResult ?? true);
+            }
           }
           return;
         }
@@ -179,12 +196,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
       if (mounted) {
         try {
-          await provider.Provider.of<app_auth.AuthProvider>(
+          final authProv = provider.Provider.of<app_auth.AuthProvider>(
             context,
             listen: false,
-          ).fetchCurrentUser();
+          );
+          await authProv.fetchCurrentUser();
+          if (!authProv.isAuthenticated && newEmail.isNotEmpty) {
+            authProv.setAuthenticatedUser(
+              core_user.UserModel(
+                id: 0,
+                email: newEmail,
+                fullName: user?.name,
+                accountType: user?.accountType,
+                profilePictureUrl: user?.avatarUrl,
+                phoneNumber: user?.phone,
+                recoveryEmail: user?.recoveryEmail,
+              ),
+            );
+          }
         } catch (_) {}
-        if (mounted) Navigator.of(context).pop(true);
+        if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        }
       }
     } else if (mounted && _loginNotifier.value.generalError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -214,7 +247,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       ),
     );
     if (registered == true && context.mounted) {
-      Navigator.of(context).pop(true);
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      }
     }
   }
 

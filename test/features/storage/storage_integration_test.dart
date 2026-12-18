@@ -126,5 +126,82 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       }
     });
+
+    testWidgets('Mobile viewport hides app tabs from top bar and renders app storage views cleanly', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+
+      try {
+        const mockQuota = StorageQuota(
+          email: 'testuser@bnxmail.com',
+          storageLimit: 5368709120,
+          storageUsed: 10485760, // ~10 MB
+          storagePercentage: 0.19,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              storageQuotaProvider.overrideWith(
+                (ref) => StorageQuotaNotifier()
+                  ..state = const AsyncValue.data(mockQuota),
+              ),
+            ],
+            child: const MaterialApp(
+              home: MacOsStoragePage(
+                initialEmail: 'testuser@bnxmail.com',
+                initialName: 'Test User',
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Top mobile tab bar should only show Home, Usage, Recycle Bin, Manage Apps, Settings
+        final mobileTabBarFinder = find.byType(ListView).first;
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Home')), findsOneWidget);
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Usage')), findsOneWidget);
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Recycle Bin')), findsOneWidget);
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Bnx mail')), findsNothing);
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Cliks')), findsNothing);
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Cliks Business')), findsNothing);
+
+        // Scroll horizontally in mobile tab bar to reveal Manage Apps & Settings
+        final tabScrollable = find.descendant(
+          of: mobileTabBarFinder,
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.text('Manage Apps'),
+          120,
+          scrollable: tabScrollable,
+        );
+        expect(find.descendant(of: mobileTabBarFinder, matching: find.text('Manage Apps')), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Manage Apps'));
+        await tester.pumpAndSettle();
+        // Navigate to Manage Apps and open Cliks Storage
+        await tester.tap(find.descendant(of: mobileTabBarFinder, matching: find.text('Manage Apps')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Connected App Allocation Limits'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Cliks'));
+        await tester.tap(find.text('Cliks'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.text('Cliks Storage'), findsOneWidget);
+        expect(find.text('570.00 MB'), findsOneWidget);
+        expect(find.text('Typical Storage Share'), findsOneWidget);
+      } finally {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   });
 }
