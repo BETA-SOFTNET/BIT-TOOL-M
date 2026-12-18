@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../features/manage_account/core/network/token_service.dart';
 import '../api/api_exceptions.dart';
 import '../auth/auth_storage.dart';
 import '../auth/url_token_helper.dart';
@@ -64,7 +65,16 @@ class AuthProvider extends ChangeNotifier {
       }
 
       if (autoLogin) {
-        final storedToken = await _authStorage.getToken();
+        var storedToken = await _authStorage.getToken();
+        if (storedToken == null || storedToken.trim().isEmpty) {
+          try {
+            final serviceToken = await TokenService.getAccessToken();
+            if (serviceToken != null && serviceToken.trim().isNotEmpty) {
+              storedToken = serviceToken.trim();
+              await _authStorage.saveToken(storedToken);
+            }
+          } catch (_) {}
+        }
         if (storedToken != null && storedToken.trim().isNotEmpty) {
           await fetchCurrentUser();
           return;
@@ -210,6 +220,9 @@ class AuthProvider extends ChangeNotifier {
   /// Clears local session and resets auth state.
   Future<void> signOut() async {
     await _authStorage.removeToken();
+    try {
+      await TokenService.clearAll();
+    } catch (_) {}
     _user = null;
     _status = AuthStatus.unauthenticated;
     _errorMessage = null;

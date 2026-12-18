@@ -1142,7 +1142,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     ),
                   ),
                 )
-              else if (isEmpty)
+              else if (isEmpty || notifications.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 40,
@@ -1923,7 +1923,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                               (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
                               (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
                               (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
-                              _mobileToolOpened ? 74 : 0,
+                              _mobileToolOpened ? 82 : 0,
                             ),
                             child: _buildMobileBody(isDark),
                           ),
@@ -1983,15 +1983,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               },
             ),
             const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                _currentIndex == 5
-                    ? 'Settings'
-                    : (_currentIndex == 6
-                          ? 'Help & Support'
-                          : (_currentIndex < _titles.length
-                                ? _titles[_currentIndex]
-                                : 'Bit tool')),
+            if (_currentIndex == 0)
+              Text(
+                _titles[0],
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -2000,8 +1994,27 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                   letterSpacing: -0.2,
                 ),
+              )
+            else
+              Flexible(
+                child: Text(
+                  _currentIndex == 5
+                      ? 'Settings'
+                      : (_currentIndex == 6
+                            ? 'Help & Support'
+                            : (_currentIndex < _titles.length
+                                  ? _titles[_currentIndex]
+                                  : 'Bit tool')),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    letterSpacing: -0.2,
+                  ),
+                ),
               ),
-            ),
           ] else ...[
             if (!isWide)
               IconButton(
@@ -2152,19 +2165,24 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               ),
             ),
 
-          const Spacer(),
-
           // Mobile Tool Header: Calculator / Cross-App History switch on Calculator; hide Search & Bell inside tools
           if (!isWide && _mobileToolOpened && _currentIndex < 5) ...[
-            if (_currentIndex == 0)
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
+            if (_currentIndex == 0) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
                   alignment: Alignment.centerRight,
-                  child: _buildMobileCalcHeaderToggle(isDark),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: _buildMobileCalcHeaderToggle(isDark),
+                  ),
                 ),
               ),
+            ] else
+              const Spacer(),
           ] else ...[
+            const Spacer(),
             // Mobile Search Button (Home & Profile only)
             if (!isWide)
               IconButton(
@@ -2376,7 +2394,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 13.5,
             fontWeight: FontWeight.w700,
             color: selected
                 ? Colors.white
@@ -3007,7 +3025,21 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          color: Colors.transparent,
+          decoration: BoxDecoration(
+            color: (isDark ? const Color(0xFF131A2B) : Colors.white)
+                .withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [

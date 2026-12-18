@@ -407,15 +407,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Header: # BETA CALC [Save] [Logs] [Share] [Clear] ──
-          _buildHeader(context, calcProvider, isDark, primaryColor),
+          if (useSplit) ...[
+            // ── Desktop Header: # BETA CALC [Save] [Logs] [Share] [Clear] ──
+            _buildHeader(context, calcProvider, isDark, primaryColor),
 
-          Divider(
-            height: 1,
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          ),
+            Divider(
+              height: 1,
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            ),
 
-          if (useSplit)
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -578,17 +578,33 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   ),
                 ],
               ),
-            )
-          else ...[
+            ),
+          ] else ...[
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14.0,
-                  vertical: 12.0,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // ── Mobile Scrollable Header: # BETA CALC ──
+                    _buildHeader(context, calcProvider, isDark, primaryColor),
+                    Divider(
+                      height: 1,
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14.0,
+                        vertical: 12.0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     // ── History Sections (Togglable) ──
                     if (_showHistoryList &&
                         calcProvider.historySections.isNotEmpty) ...[
@@ -691,6 +707,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
 
                       const SizedBox(height: 8),
                     ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
