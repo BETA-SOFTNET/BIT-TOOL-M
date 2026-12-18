@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1114,13 +1115,22 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
             ),
           ),
 
-          // TextField Input
+          // TextField Input (readOnly on mobile OS so phone's built-in keyboard never pops up)
           Container(
             height: 140,
             padding: const EdgeInsets.all(16),
             child: TextField(
               controller: _textController,
               focusNode: _textFocusNode,
+              readOnly: !kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.android ||
+                      defaultTargetPlatform == TargetPlatform.iOS),
+              showCursor: true,
+              keyboardType: (!kIsWeb &&
+                      (defaultTargetPlatform == TargetPlatform.android ||
+                          defaultTargetPlatform == TargetPlatform.iOS))
+                  ? TextInputType.none
+                  : TextInputType.multiline,
               maxLines: null,
               expands: true,
               style: TextStyle(
@@ -1290,10 +1300,11 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
     List<String> row2Keys,
     List<String> row3Keys,
   ) {
+    final isCompact = MediaQuery.of(context).size.width < 600;
     return Container(
       decoration: BoxDecoration(
         color: colors.deckBg,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(isCompact ? 18 : 26),
         border: Border.all(color: colors.deckBorder),
         boxShadow: [
           BoxShadow(
@@ -1303,7 +1314,9 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(14),
+      padding: isCompact
+          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 10)
+          : const EdgeInsets.all(14),
       child: _isEmojiMode
           ? _buildFullEmojiDeck(colors)
           : Column(
@@ -1354,7 +1367,9 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
                     );
                     return Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3.5),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 1.5 : 3.5,
+                        ),
                         child: _VisualKeycap(
                           keyLabel: key,
                           isFlashed: isFlashed,
@@ -1952,10 +1967,12 @@ class _VisualKeycapState extends State<_VisualKeycap> {
           duration: const Duration(milliseconds: 90),
           curve: Curves.easeOutCubic,
           transform: Matrix4.translationValues(0, isDepressed ? 1.0 : 0.0, 0),
-          height: 48,
+          height: MediaQuery.of(context).size.width < 600 ? 46 : 48,
           decoration: BoxDecoration(
             color: isDepressed ? widget.activeColor : widget.baseColor,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(
+              MediaQuery.of(context).size.width < 600 ? 7 : 10,
+            ),
             border: Border.all(
               color: widget.isAccented
                   ? Colors.transparent

@@ -1189,32 +1189,168 @@ class _NotesScreenState extends State<NotesScreen> {
             )
           else if (filteredNotes.isEmpty)
             Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 48),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 460),
+                margin: const EdgeInsets.symmetric(vertical: 28),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      _selectedFilter == 'Archived'
-                          ? Icons.inventory_2_outlined
-                          : Icons.note_alt_outlined,
-                      size: 40,
-                      color: isDark
-                          ? const Color(0xFF475569)
-                          : const Color(0xFF94A3B8),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _selectedFilter == 'Archived'
-                          ? 'No archived notes.'
-                          : 'No notes in $_selectedFilter. Tap "Save Note" above to add one!',
-                      style: TextStyle(
-                        color: isDark
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: _selectedFilter == 'Archived'
+                            ? const Color(0xFF64748B).withValues(alpha: 0.12)
+                            : const Color(0xFFFEF3C7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _selectedFilter == 'Archived'
+                            ? Icons.inventory_2_outlined
+                            : Icons.auto_awesome_rounded,
+                        size: 28,
+                        color: _selectedFilter == 'Archived'
                             ? const Color(0xFF64748B)
-                            : const Color(0xFF94A3B8),
-                        fontSize: 14,
+                            : const Color(0xFFF59E0B),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _selectedFilter == 'Archived'
+                          ? 'No archived notes'
+                          : 'A blank canvas',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _selectedFilter == 'Archived'
+                          ? 'Notes you archive will appear here for safekeeping.'
+                          : 'Your brilliant ideas, tasks, and thoughts in $_selectedFilter will appear here once you create them.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B),
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
+                    ),
+                    if (_selectedFilter != 'Archived') ...[
+                      const SizedBox(height: 20),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          ActionChip(
+                            avatar: const Icon(
+                              Icons.edit_note_rounded,
+                              size: 16,
+                              color: Color(0xFF2563EB),
+                            ),
+                            label: const Text('Quick Note'),
+                            backgroundColor: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFEFF6FF),
+                            side: BorderSide(
+                              color: const Color(0xFF2563EB)
+                                  .withValues(alpha: 0.25),
+                            ),
+                            labelStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF2563EB),
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _isChecklistMode = false;
+                                _inlineColorHex = '#BFDBFE';
+                                if (_inlineTitleController.text.isEmpty) {
+                                  _inlineTitleController.text = 'Quick Note';
+                                }
+                              });
+                            },
+                          ),
+                          ActionChip(
+                            avatar: const Icon(
+                              Icons.check_box_outlined,
+                              size: 16,
+                              color: Color(0xFF059669),
+                            ),
+                            label: const Text('Checklist'),
+                            backgroundColor: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFECFDF5),
+                            side: BorderSide(
+                              color: const Color(0xFF059669)
+                                  .withValues(alpha: 0.25),
+                            ),
+                            labelStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF059669),
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _inlineColorHex = '#BBF7D0';
+                                if (_inlineTitleController.text.isEmpty) {
+                                  _inlineTitleController.text = 'Task Checklist';
+                                }
+                              });
+                              if (!_isChecklistMode) {
+                                _toggleChecklistMode();
+                              }
+                            },
+                          ),
+                          ActionChip(
+                            avatar: const Icon(
+                              Icons.push_pin_outlined,
+                              size: 16,
+                              color: Color(0xFFD97706),
+                            ),
+                            label: const Text('Pinned Idea'),
+                            backgroundColor: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFFFFBEB),
+                            side: BorderSide(
+                              color: const Color(0xFFD97706)
+                                  .withValues(alpha: 0.25),
+                            ),
+                            labelStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFD97706),
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _inlineIsPinned = true;
+                                _inlineColorHex = '#FDE68A';
+                                if (_inlineTitleController.text.isEmpty) {
+                                  _inlineTitleController.text = 'Pinned Idea';
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

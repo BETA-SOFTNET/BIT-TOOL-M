@@ -146,7 +146,8 @@ void main() {
       await tester.pumpWidget(_buildTestWidget(notesProvider: provider));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('No notes in All Apps'), findsOneWidget);
+      expect(find.text('A blank canvas'), findsOneWidget);
+      expect(find.textContaining('All Apps'), findsWidgets);
     });
 
     testWidgets('renders real note cards returned from backend', (

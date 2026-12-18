@@ -54,6 +54,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final LayerLink _searchLayerLink = LayerLink();
+  final ValueNotifier<int> _calcMobileTabNotifier = ValueNotifier<int>(0);
   OverlayEntry? _searchOverlayEntry;
 
   final List<String> _titles = [
@@ -84,6 +85,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     _searchController.dispose();
     _searchFocusNode.removeListener(_onSearchFocusChanged);
     _searchFocusNode.dispose();
+    _calcMobileTabNotifier.dispose();
     super.dispose();
   }
 
@@ -734,7 +736,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   Widget _buildScreen(int index) {
     switch (index) {
       case 0:
-        return const CalculatorScreen();
+        return CalculatorScreen(mobileTabNotifier: _calcMobileTabNotifier);
       case 1:
         return const CalendarScreen();
       case 2:
@@ -748,7 +750,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       case 6:
         return const HelpSupportScreen();
       default:
-        return const CalculatorScreen();
+        return CalculatorScreen(mobileTabNotifier: _calcMobileTabNotifier);
     }
   }
 
@@ -1918,10 +1920,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                         Positioned.fill(
                           child: Padding(
                             padding: EdgeInsets.fromLTRB(
-                              12,
-                              12,
-                              12,
-                              _mobileToolOpened ? 82 : 0,
+                              (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
+                              (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
+                              (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
+                              _mobileToolOpened ? 74 : 0,
                             ),
                             child: _buildMobileBody(isDark),
                           ),
@@ -2152,56 +2154,68 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
           const Spacer(),
 
-          // Mobile Search Button
-          if (!isWide)
-            IconButton(
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              visualDensity: VisualDensity.compact,
-              onPressed: _showMobileSearchDialog,
-              icon: Icon(
-                Icons.search_rounded,
-                color: isDark
-                    ? const Color(0xFF94A3B8)
-                    : const Color(0xFF64748B),
-                size: 20,
+          // Mobile Tool Header: Calculator / Cross-App History switch on Calculator; hide Search & Bell inside tools
+          if (!isWide && _mobileToolOpened && _currentIndex < 5) ...[
+            if (_currentIndex == 0)
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: _buildMobileCalcHeaderToggle(isDark),
+                ),
               ),
-              tooltip: 'Search tools, contacts...',
-            ),
+          ] else ...[
+            // Mobile Search Button (Home & Profile only)
+            if (!isWide)
+              IconButton(
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                visualDensity: VisualDensity.compact,
+                onPressed: _showMobileSearchDialog,
+                icon: Icon(
+                  Icons.search_rounded,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                  size: 20,
+                ),
+                tooltip: 'Search tools, contacts...',
+              ),
 
-          // Notification Bell
-          Builder(
-            builder: (context) {
-              final notifProvider = _getNotificationProvider(listen: true);
-              final unreadCount = notifProvider?.unreadCount ?? 0;
-              return IconButton(
-                padding: !isWide ? const EdgeInsets.all(6) : null,
-                constraints: !isWide ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
-                visualDensity: !isWide ? VisualDensity.compact : null,
-                onPressed: _showNotificationsPanel,
-                icon: Badge(
-                  isLabelVisible: unreadCount > 0,
-                  label: Text(
-                    unreadCount > 99 ? '99+' : '$unreadCount',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+            // Notification Bell (Home, Profile & Desktop)
+            Builder(
+              builder: (context) {
+                final notifProvider = _getNotificationProvider(listen: true);
+                final unreadCount = notifProvider?.unreadCount ?? 0;
+                return IconButton(
+                  padding: !isWide ? const EdgeInsets.all(6) : null,
+                  constraints: !isWide ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
+                  visualDensity: !isWide ? VisualDensity.compact : null,
+                  onPressed: _showNotificationsPanel,
+                  icon: Badge(
+                    isLabelVisible: unreadCount > 0,
+                    label: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    backgroundColor: const Color(0xFFEF4444),
+                    child: Icon(
+                      Icons.notifications_none_rounded,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                      size: 20,
                     ),
                   ),
-                  backgroundColor: const Color(0xFFEF4444),
-                  child: Icon(
-                    Icons.notifications_none_rounded,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
-                    size: 20,
-                  ),
-                ),
-                tooltip: 'Notifications',
-              );
-            },
-          ),
+                  tooltip: 'Notifications',
+                );
+              },
+            ),
+          ],
 
           if (isWide) ...[
             const SizedBox(width: 8),
@@ -2302,6 +2316,75 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildMobileCalcHeaderToggle(bool isDark) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _calcMobileTabNotifier,
+      builder: (context, activeTab, _) {
+        return Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark
+                  ? const Color(0xFF334155)
+                  : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _headerCalcTabPill(
+                label: 'Calculator',
+                selected: activeTab == 0,
+                isDark: isDark,
+                onTap: () => _calcMobileTabNotifier.value = 0,
+              ),
+              const SizedBox(width: 4),
+              _headerCalcTabPill(
+                label: 'Cross-App History',
+                selected: activeTab == 1,
+                isDark: isDark,
+                onTap: () => _calcMobileTabNotifier.value = 1,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _headerCalcTabPill({
+    required String label,
+    required bool selected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF2563EB) : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected
+                ? Colors.white
+                : (isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
+          ),
+        ),
       ),
     );
   }
@@ -2924,21 +3007,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: (isDark ? const Color(0xFF131A2B) : Colors.white)
-                .withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
+          color: Colors.transparent,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -2983,7 +3052,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    const activeBlue = Color(0xFF2563EB);
+    const activeYellow = Color(0xFFFACC15);
+    const activeText = Color(0xFF0F172A);
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -2993,7 +3063,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? activeBlue : Colors.transparent,
+            color: isSelected ? activeYellow : Colors.transparent,
             borderRadius: BorderRadius.circular(26),
           ),
           child: Row(
@@ -3004,8 +3074,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                 isSelected ? activeIcon : icon,
                 size: 20,
                 color: isSelected
-                    ? Colors.white
-                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    ? activeText
+                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -3017,10 +3087,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     fontSize: 13.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                     color: isSelected
-                        ? Colors.white
+                        ? activeText
                         : (isDark
                             ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B)),
+                            : const Color(0xFF475569)),
                   ),
                 ),
               ),

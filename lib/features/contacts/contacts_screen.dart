@@ -1119,7 +1119,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                sourceText,
+                                contact.createdAt != null
+                                    ? '$sourceText • Added ${contact.createdAt!.day.toString().padLeft(2, '0')}/${contact.createdAt!.month.toString().padLeft(2, '0')}/${contact.createdAt!.year}'
+                                    : sourceText,
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -1224,7 +1226,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.account_balance_outlined,
+                            Icons.work_outline_rounded,
                             size: 13,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                           ),
