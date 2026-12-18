@@ -14,6 +14,7 @@ import '../../features/contacts/contacts_screen.dart';
 import '../../features/keyboard/keyboard_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/support/help_support_screen.dart';
+import '../../features/legal/legal_document_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/manage_account/core/network/token_service.dart';
 import '../../features/manage_account/data/providers/account_provider.dart';
@@ -882,6 +883,24 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         return const SettingsScreen();
       case 6:
         return const HelpSupportScreen();
+      case 7:
+        return LegalDocumentScreen.privacyPolicy(
+          onBackToHome: () => setState(() {
+            _currentIndex = 0;
+            _mobileNavTab = 0;
+            _mobileToolOpened = false;
+          }),
+          onSwitchDocument: () => _switchTab(8),
+        );
+      case 8:
+        return LegalDocumentScreen.termsAndConditions(
+          onBackToHome: () => setState(() {
+            _currentIndex = 0;
+            _mobileNavTab = 0;
+            _mobileToolOpened = false;
+          }),
+          onSwitchDocument: () => _switchTab(7),
+        );
       default:
         return CalculatorScreen(mobileTabNotifier: _calcMobileTabNotifier);
     }
@@ -1989,14 +2008,63 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        'Privacy Policy  •  Terms of Service',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark
-                              ? const Color(0xFF64748B)
-                              : const Color(0xFF94A3B8),
-                        ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          InkWell(
+                            onTap: () {
+                              Navigator.pop(dialogContext);
+                              _switchTab(7);
+                            },
+                            borderRadius: BorderRadius.circular(6),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                'Privacy Policy',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF64748B)
+                                      : const Color(0xFF94A3B8),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '•',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () {
+                              Navigator.pop(dialogContext);
+                              _switchTab(8);
+                            },
+                            borderRadius: BorderRadius.circular(6),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                'Terms of Service',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDark
+                                      ? const Color(0xFF64748B)
+                                      : const Color(0xFF94A3B8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -2155,9 +2223,13 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                       ? 'Settings'
                       : (_currentIndex == 6
                             ? 'Help & Support'
-                            : (_currentIndex < _titles.length
-                                  ? _titles[_currentIndex]
-                                  : 'Bit tool')),
+                            : (_currentIndex == 7
+                                  ? 'Privacy Policy'
+                                  : (_currentIndex == 8
+                                        ? 'Terms & Conditions'
+                                        : (_currentIndex < _titles.length
+                                              ? _titles[_currentIndex]
+                                              : 'Bit tool')))),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -2728,17 +2800,32 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Privacy Policy',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark
-                          ? const Color(0xFF64748B)
-                          : const Color(0xFF94A3B8),
+                  InkWell(
+                    onTap: () => _switchTab(7),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        'Privacy Policy',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: _currentIndex == 7
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _currentIndex == 7
+                              ? const Color(0xFF2563EB)
+                              : (isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8)),
+                        ),
+                      ),
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       '•',
                       style: TextStyle(
@@ -2749,13 +2836,28 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                       ),
                     ),
                   ),
-                  Text(
-                    'Terms',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark
-                          ? const Color(0xFF64748B)
-                          : const Color(0xFF94A3B8),
+                  InkWell(
+                    onTap: () => _switchTab(8),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        'Terms',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: _currentIndex == 8
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _currentIndex == 8
+                              ? const Color(0xFF2563EB)
+                              : (isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8)),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -2830,11 +2932,12 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
   Widget _buildMobileBody(bool isDark) {
     if (_mobileNavTab == 1) {
-      if (_mobileToolOpened && _currentIndex == 5) {
-        return const SettingsScreen();
-      }
-      if (_mobileToolOpened && _currentIndex == 6) {
-        return const HelpSupportScreen();
+      if (_mobileToolOpened &&
+          (_currentIndex == 5 ||
+              _currentIndex == 6 ||
+              _currentIndex == 7 ||
+              _currentIndex == 8)) {
+        return _buildScreen(_currentIndex);
       }
       return _buildMobileProfileView(isDark);
     }
@@ -3324,6 +3427,81 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     onTap: () => _signOutAllAccounts(authProvider),
                   ),
                 ],
+                Divider(
+                  height: 1,
+                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _switchTab(7);
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            'Privacy Policy',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: _currentIndex == 7
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: _currentIndex == 7
+                                  ? const Color(0xFF2563EB)
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '•',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF94A3B8),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _switchTab(8);
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            'Terms',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: _currentIndex == 8
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: _currentIndex == 8
+                                  ? const Color(0xFF2563EB)
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

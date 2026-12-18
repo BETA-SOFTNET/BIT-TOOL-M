@@ -103,11 +103,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       icon: Icons.inventory_2_outlined,
       selectedIcon: Icons.inventory_2_outlined,
     ),
-    _TabItem(
-      title: 'B2Auth',
-      icon: Icons.verified_user_outlined,
-      selectedIcon: Icons.verified_user_outlined,
-    ),
   ];
 
   String? _currentActiveEmail;
@@ -2019,8 +2014,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         return _buildTeamAndSubIdsTab(account, isDark, isMobile);
       case 4:
         return _buildAccountStorageTab(account, isDark, isMobile);
-      case 5:
-        return _buildB2AuthTab(account, isDark, isMobile);
       default:
         return _buildHomeTab(account, isDark, isMobile);
     }
@@ -4801,8 +4794,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 6. B2AUTH TAB
+  // 6. B2AUTH TAB (Removed from navigation)
   // ═══════════════════════════════════════════════════════════════════════════
+  // ignore: unused_element
   Widget _buildB2AuthTab(AccountModel account, bool isDark, bool isMobile) {
     final is2Fa = ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
 
