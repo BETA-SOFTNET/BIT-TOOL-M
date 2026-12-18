@@ -225,9 +225,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.text('Sign in to B2Auth'), findsOneWidget);
       expect(
-        find.text('Securely access your BNX Mail account.'),
+        find.text('Use your BETA Account'),
         findsOneWidget,
       );
       expect(find.text('Email Address'), findsOneWidget);

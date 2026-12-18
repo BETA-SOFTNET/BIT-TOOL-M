@@ -289,5 +289,73 @@ void main() {
       // Category should now be selected and displayed
       expect(find.text('Design Team'), findsOneWidget);
     });
+
+    testWidgets(
+      'mobile agenda renders all 4 events, reminders, and notes for selected date',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 860);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final targetDate = DateTime(2026, 10, 14);
+        final targetDateStr = CalendarProvider.formatDate(targetDate);
+        fakeService.mockEvents = [
+          for (var i = 1; i <= 4; i++)
+            CalendarEvent(
+              id: 'evt-multi-$i',
+              title: 'Daily Sync $i',
+              startTime: DateTime(
+                targetDate.year,
+                targetDate.month,
+                targetDate.day,
+                8 + i,
+                0,
+              ),
+              endTime: DateTime(
+                targetDate.year,
+                targetDate.month,
+                targetDate.day,
+                9 + i,
+                0,
+              ),
+            ),
+        ];
+        fakeService.mockReminders = [
+          CalendarReminder(
+            id: 'rem-1',
+            title: 'Submit Report',
+            date: targetDateStr,
+            time: '17:00',
+            status: 'pending',
+          ),
+        ];
+        fakeService.mockNotes = [
+          CalendarDateNote(
+            id: 'note-1',
+            title: 'Project Note',
+            content: 'Follow up with team',
+            date: targetDateStr,
+          ),
+        ];
+
+        await provider.selectDate(targetDate);
+        await provider.fetchMonthEvents(forceRefresh: true);
+        await provider.fetchSelectedDateItems(targetDate);
+
+        await tester.pumpWidget(_buildTestApp(calendarProvider: provider));
+        await tester.pumpAndSettle();
+
+        expect(find.text('EVENTS (4)'), findsOneWidget);
+        expect(find.text('Daily Sync 1'), findsOneWidget);
+        expect(find.text('Daily Sync 2'), findsOneWidget);
+        expect(find.text('Daily Sync 3'), findsOneWidget);
+        expect(find.text('Daily Sync 4'), findsOneWidget);
+        expect(find.text('REMINDERS (1)'), findsOneWidget);
+        expect(find.text('Submit Report'), findsOneWidget);
+        expect(find.text('NOTES (1)'), findsOneWidget);
+        expect(find.text('Project Note'), findsOneWidget);
+      },
+    );
   });
 }

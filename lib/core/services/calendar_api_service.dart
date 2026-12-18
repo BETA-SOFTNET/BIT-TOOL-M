@@ -268,8 +268,8 @@ class CalendarApiService {
     try {
       final dynamic raw = await _apiClient.get(uri, token: token);
       final reminders = _extractList(raw)
-          .whereType<Map<String, dynamic>>()
-          .map(CalendarReminder.fromJson)
+          .whereType<Map>()
+          .map((item) => CalendarReminder.fromJson(Map<String, dynamic>.from(item)))
           .toList();
 
       if (kDebugMode) {
@@ -423,8 +423,8 @@ class CalendarApiService {
     try {
       final dynamic raw = await _apiClient.get(uri, token: token);
       final notes = _extractList(raw)
-          .whereType<Map<String, dynamic>>()
-          .map(CalendarDateNote.fromJson)
+          .whereType<Map>()
+          .map((item) => CalendarDateNote.fromJson(Map<String, dynamic>.from(item)))
           .toList();
 
       if (kDebugMode) {

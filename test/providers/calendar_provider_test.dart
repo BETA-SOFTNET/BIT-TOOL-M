@@ -494,5 +494,47 @@ void main() {
       expect(provider.selectedDateReminders, isEmpty);
       expect(provider.selectedDateNotes, isEmpty);
     });
+
+    test('adding 4 events on the same day preserves all 4 events', () async {
+      final initialCount = provider.events.length;
+      for (var i = 1; i <= 4; i++) {
+        await provider.createEvent(
+          title: 'Same Day Event $i',
+          startTime: DateTime(2026, 10, 9, 8 + i, 0),
+          endTime: DateTime(2026, 10, 9, 9 + i, 0),
+          categoryId: 'cat-mock',
+        );
+      }
+
+      final sameDayEvents = provider.events
+          .where((e) => e.matchesDay(2026, 10, 9) && e.title.startsWith('Same Day Event'))
+          .toList();
+      expect(sameDayEvents.length, 4);
+      expect(provider.events.length, initialCount + 4);
+    });
+
+    test('creating reminder and date note updates selected date lists', () async {
+      final selectedStr = CalendarProvider.formatDate(provider.selectedDate);
+      await provider.createReminder(
+        title: 'Call Accountant',
+        date: selectedStr,
+        time: '15:30',
+        description: 'Quarterly review',
+      );
+      await provider.createDateNote(
+        title: 'Meeting Summary',
+        date: selectedStr,
+        content: 'Approved budget items',
+      );
+
+      expect(
+        provider.selectedDateReminders.any((r) => r.title == 'Call Accountant'),
+        isTrue,
+      );
+      expect(
+        provider.selectedDateNotes.any((n) => n.title == 'Meeting Summary'),
+        isTrue,
+      );
+    });
   });
 }

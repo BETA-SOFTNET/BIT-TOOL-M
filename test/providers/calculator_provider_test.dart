@@ -518,5 +518,42 @@ void main() {
       expect(provider.runningTotal, 350.0);
       expect(provider.display, '350');
     });
+
+    test('pressing = does not save separate logs; session saves once and updates on restore', () {
+      // 100 + 50 + 25 = 175
+      provider.enterDigit('1');
+      provider.enterDigit('0');
+      provider.enterDigit('0');
+      provider.commitEntry();
+      provider.enterDigit('5');
+      provider.enterDigit('0');
+      provider.commitEntry();
+      provider.enterDigit('2');
+      provider.enterDigit('5');
+      provider.commitEntry();
+
+      expect(provider.runningTotal, 175.0);
+      expect(provider.historySections, isEmpty);
+
+      // Clear saves the entire session as a single log
+      provider.clearAll();
+      expect(provider.historySections.length, 1);
+      expect(provider.historySections.first.totalValue, 175.0);
+      expect(provider.historySections.first.tapeEntries?.length, 3);
+
+      // Restore that session, add + 25 -> 200, and clear -> updates same session (still 1 log)
+      final savedId = provider.historySections.first.id;
+      provider.restoreHistorySection(savedId);
+      provider.enterDigit('2');
+      provider.enterDigit('5');
+      provider.commitEntry();
+      expect(provider.runningTotal, 200.0);
+      expect(provider.historySections.length, 1);
+
+      provider.clearAll();
+      expect(provider.historySections.length, 1);
+      expect(provider.historySections.first.totalValue, 200.0);
+      expect(provider.historySections.first.tapeEntries?.length, 4);
+    });
   });
 }

@@ -57,6 +57,7 @@ class FakeContactApiService implements ContactApiService {
     String? company,
     String? notes,
     String? role,
+    String applicationName = 'Bit tool',
   }) async {
     createCalls++;
     if (errorToThrow != null) throw errorToThrow!;
@@ -69,6 +70,7 @@ class FakeContactApiService implements ContactApiService {
       company: company ?? '',
       notes: notes ?? '',
       role: role ?? '',
+      applicationName: applicationName,
     );
     mockContacts.add(created);
     return created;
@@ -84,6 +86,7 @@ class FakeContactApiService implements ContactApiService {
     String? company,
     String? notes,
     String? role,
+    String? applicationName,
   }) async {
     updateCalls++;
     if (errorToThrow != null) throw errorToThrow!;
@@ -96,6 +99,7 @@ class FakeContactApiService implements ContactApiService {
       company: company ?? '',
       notes: notes ?? '',
       role: role ?? '',
+      applicationName: applicationName ?? '',
     );
     final idx = mockContacts.indexWhere((c) => c.id == id);
     if (idx != -1) mockContacts[idx] = updated;

@@ -58,6 +58,7 @@ class MockTestContactApiService implements ContactApiService {
     String? company,
     String? notes,
     String? role,
+    String applicationName = 'Bit tool',
   }) async {
     createCalls++;
     final created = ContactModel(
@@ -69,6 +70,7 @@ class MockTestContactApiService implements ContactApiService {
       company: company ?? '',
       notes: notes ?? '',
       role: role ?? '',
+      applicationName: applicationName,
     );
     mockContacts.add(created);
     return created;
@@ -84,12 +86,14 @@ class MockTestContactApiService implements ContactApiService {
     String? company,
     String? notes,
     String? role,
+    String? applicationName,
   }) async {
     return ContactModel(
       id: id,
       firstName: firstName,
       lastName: lastName,
       role: role ?? '',
+      applicationName: applicationName ?? '',
     );
   }
 

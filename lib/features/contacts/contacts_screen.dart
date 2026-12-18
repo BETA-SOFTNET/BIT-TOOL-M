@@ -377,6 +377,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                           company: '',
                                           notes: '',
                                           role: selectedRole,
+                                          applicationName: 'Bit tool',
                                         );
                                       } else {
                                         await provider.updateContact(
@@ -388,6 +389,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                           company: contact.company,
                                           notes: contact.notes,
                                           role: selectedRole,
+                                          applicationName: contact.applicationName
+                                                  .trim()
+                                                  .isNotEmpty
+                                              ? contact.applicationName.trim()
+                                              : 'Bit tool',
                                         );
                                       }
 

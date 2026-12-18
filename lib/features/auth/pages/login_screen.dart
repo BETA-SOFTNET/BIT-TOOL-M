@@ -30,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final _loginNotifier = LoginNotifier();
   bool _staySignedIn = false;
   bool _obscurePassword = true;
+  bool _isTransitioning = false;
 
   late AnimationController _fadeController;
   late AnimationController _slideController;
@@ -82,12 +83,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   void _handleSignIn() async {
+    if (_isTransitioning || _loginNotifier.value.isLoading) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _isTransitioning = true);
+
     final success = await _loginNotifier.signIn(
       _emailController.text.trim(),
       _passwordController.text,
     );
 
-    if (success && mounted) {
+    if (!success) {
+      if (mounted) {
+        setState(() => _isTransitioning = false);
+      }
+      if (mounted && _loginNotifier.value.generalError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_loginNotifier.value.generalError!),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (mounted) {
       final user = _loginNotifier.authenticatedUser;
       final newEmail =
           (user != null && user.email.trim().isNotEmpty
@@ -232,13 +252,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           Navigator.of(context).pop(true);
         }
       }
-    } else if (mounted && _loginNotifier.value.generalError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_loginNotifier.value.generalError!),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
     }
   }
 
@@ -291,11 +304,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             children: [
               SlideTransition(
                 position: _logoSlideAnimation,
-                child: const BnxMailLogo(size: 50),
+                child: Image.asset(
+                  'assets/beta_logo_hd.png',
+                  height: 48,
+                  fit: BoxFit.contain,
+                ),
               ),
               const SizedBox(height: 18),
               Text(
-                'Welcome Back',
+                'Sign in to B2Auth',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: isCompact ? 24 : 26,
@@ -306,7 +323,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               ),
               const SizedBox(height: 6),
               Text(
-                'Securely access your BNX Mail account.',
+                'Use your BETA Account',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(
                   fontSize: 13,
@@ -539,8 +556,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       const SizedBox(height: 22),
                       BnxAuthGradientButton(
                         label: 'Sign In',
-                        isLoading: state.isLoading,
-                        enabled: !state.isLoading,
+                        isLoading: state.isLoading || _isTransitioning,
+                        enabled: !(state.isLoading || _isTransitioning),
                         onPressed: _handleSignIn,
                       ),
                       const SizedBox(height: 24),

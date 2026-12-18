@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../api/api_exceptions.dart';
@@ -34,6 +35,9 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Reference to AuthProvider for token-expiration coordination.
   AuthProvider? _authProvider;
+
+  /// Periodic timer that polls notifications every 10 seconds while signed in.
+  Timer? _pollingTimer;
 
   NotificationProvider({
     NotificationApiService? apiService,
@@ -77,6 +81,7 @@ class NotificationProvider extends ChangeNotifier {
     final newUserId = auth.user?.id.toString();
 
     if (!auth.isAuthenticated || newUserId == null) {
+      _stopPolling();
       if (_currentUserId != null || _notifications.isNotEmpty) {
         clear();
       }
@@ -90,6 +95,24 @@ class NotificationProvider extends ChangeNotifier {
       _currentUserId = newUserId;
       fetchNotifications();
     }
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      final auth = _authProvider;
+      if (auth == null || !auth.isAuthenticated) {
+        _stopPolling();
+        return;
+      }
+      fetchNotifications(forceRefresh: true);
+    });
+  }
+
+  void _stopPolling() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
   }
 
   // --- API Actions ---
@@ -132,7 +155,7 @@ class NotificationProvider extends ChangeNotifier {
       );
     }
 
-    if (forceRefresh && _notifications.isNotEmpty) {
+    if (forceRefresh && (_notifications.isNotEmpty || _status == NotificationStatus.loaded)) {
       _isRefreshing = true;
       _errorMessage = null;
       notifyListeners();
@@ -335,5 +358,11 @@ class NotificationProvider extends ChangeNotifier {
       debugPrint('[NotificationProvider] In-memory notifications state cleared.');
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _stopPolling();
+    super.dispose();
   }
 }

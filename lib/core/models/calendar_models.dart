@@ -297,12 +297,12 @@ class CalendarEvent {
     // Check if rawStart can be directly parsed as an ISO date-time
     DateTime? directStart;
     if (startStr != null && startStr.isNotEmpty) {
-      directStart = DateTime.tryParse(startStr);
+      directStart = DateTime.tryParse(startStr)?.toLocal();
     }
 
     DateTime? directEnd;
     if (endStr != null && endStr.isNotEmpty) {
-      directEnd = DateTime.tryParse(endStr);
+      directEnd = DateTime.tryParse(endStr)?.toLocal();
     }
 
     // Helper to parse time-of-day (hour and minute) from various formats

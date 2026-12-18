@@ -130,6 +130,15 @@ class _CalendarScreenState extends State<CalendarScreen>
               if (!e.matchesDate(cellDate)) return false;
               return e.matchesApp(_selectedAppFilter);
             }).toList();
+            final cellDateStr = CalendarProvider.formatDate(cellDate);
+            final isSelectedCell =
+                CalendarProvider.formatDate(provider.selectedDate) == cellDateStr;
+            final dayReminders = isSelectedCell
+                ? provider.selectedDateReminders
+                : const <CalendarReminder>[];
+            final dayNotes = isSelectedCell
+                ? provider.selectedDateNotes
+                : const <CalendarDateNote>[];
 
             final dateFormatted = _formatDateOverviewTitle(cellDate);
 
@@ -186,7 +195,7 @@ class _CalendarScreenState extends State<CalendarScreen>
 
                       // Section Header: EVENTS
                       Text(
-                        'EVENTS',
+                        dayEvents.isEmpty ? 'EVENTS' : 'EVENTS (${dayEvents.length})',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -210,69 +219,66 @@ class _CalendarScreenState extends State<CalendarScreen>
                         )
                       else
                         ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 280),
+                          constraints: const BoxConstraints(maxHeight: 240),
                           child: SingleChildScrollView(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: dayEvents.map((e) {
-                                final timeStr =
-                                    '${e.startTime.hour.toString().padLeft(2, '0')}:${e.startTime.minute.toString().padLeft(2, '0')}';
-
-                                return InkWell(
-                                  onTap: () {
-                                    Navigator.pop(overviewCtx);
-                                    _showEditEventDialog(e);
-                                  },
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    width: double.infinity,
-                                    margin: const EdgeInsets.only(bottom: 8),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
-                                          : const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? const Color(0xFF1D4ED8).withValues(alpha: 0.4)
-                                            : const Color(0xFFDBEAFE),
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.calendar_today_rounded,
-                                          size: 14,
-                                          color: Color(0xFF2563EB),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            '$timeStr ${e.title}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: isDark
-                                                  ? const Color(0xFF93C5FD)
-                                                  : const Color(0xFF2563EB),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: _buildAgendaEventItem(
+                                    e,
+                                    isDark,
+                                    onTap: () {
+                                      Navigator.pop(overviewCtx);
+                                      _showEditEventDialog(e);
+                                    },
                                   ),
                                 );
                               }).toList(),
                             ),
                           ),
                         ),
+
+                      if (dayReminders.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'REMINDERS (${dayReminders.length})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ...dayReminders.map(
+                          (r) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _buildAgendaReminderItem(r, provider, isDark),
+                          ),
+                        ),
+                      ],
+
+                      if (dayNotes.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'NOTES (${dayNotes.length})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ...dayNotes.map(
+                          (n) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _buildAgendaNoteItem(n, provider, isDark),
+                          ),
+                        ),
+                      ],
 
                       const SizedBox(height: 20),
 
@@ -909,19 +915,35 @@ class _CalendarScreenState extends State<CalendarScreen>
                                       endTime: endDt,
                                     );
                                   } else if (activeTab == CreateItemTab.note) {
+                                    final targetDateStr =
+                                        CalendarProvider.formatDate(eventDate);
+                                    if (targetDateStr !=
+                                        CalendarProvider.formatDate(
+                                          provider.selectedDate,
+                                        )) {
+                                      await provider.selectDate(eventDate);
+                                    }
                                     await provider.createDateNote(
                                       title: titleController.text.trim(),
-                                      date: CalendarProvider.formatDate(eventDate),
+                                      date: targetDateStr,
                                       content: contentController.text.trim(),
                                     );
                                   } else if (activeTab ==
                                       CreateItemTab.reminder) {
+                                    final targetDateStr =
+                                        CalendarProvider.formatDate(eventDate);
+                                    if (targetDateStr !=
+                                        CalendarProvider.formatDate(
+                                          provider.selectedDate,
+                                        )) {
+                                      await provider.selectDate(eventDate);
+                                    }
                                     final timeStr =
                                         '${reminderTime.hour.toString().padLeft(2, '0')}:${reminderTime.minute.toString().padLeft(2, '0')}';
 
                                     await provider.createReminder(
                                       title: titleController.text.trim(),
-                                      date: CalendarProvider.formatDate(eventDate),
+                                      date: targetDateStr,
                                       time: timeStr,
                                       description: descController.text.trim(),
                                     );
@@ -2341,13 +2363,50 @@ class _CalendarScreenState extends State<CalendarScreen>
                                     shape: BoxShape.circle,
                                   ),
                                 ),
-                              if (dayEvents.isNotEmpty)
-                                Container(
+                              ...List.generate(
+                                dayEvents.length > 3 ? 3 : dayEvents.length,
+                                (_) => Container(
                                   width: 5,
                                   height: 5,
                                   margin: const EdgeInsets.symmetric(horizontal: 1),
                                   decoration: const BoxDecoration(
                                     color: Color(0xFF2563EB),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              if (dayEvents.length > 3)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 1),
+                                  child: Text(
+                                    '+',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.0,
+                                      color: isDark
+                                          ? const Color(0xFF60A5FA)
+                                          : const Color(0xFF2563EB),
+                                    ),
+                                  ),
+                                ),
+                              if (isSelected && provider.selectedDateReminders.isNotEmpty)
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFF59E0B),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              if (isSelected && provider.selectedDateNotes.isNotEmpty)
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF8B5CF6),
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -2430,10 +2489,27 @@ class _CalendarScreenState extends State<CalendarScreen>
                           const SizedBox(height: 3),
 
                           // Leaves/Holidays (Green chips)
-                          ...dayLeaves.map((h) => _buildLeaveChip(h)),
+                          ...dayLeaves.take(1).map((h) => _buildLeaveChip(h)),
 
                           // Real Events (Blue chips)
-                          ...dayEvents.take(2).map((e) => _buildEventChip(e)),
+                          ...dayEvents
+                              .take(dayLeaves.isNotEmpty ? 1 : 2)
+                              .map((e) => _buildEventChip(e)),
+
+                          if (dayEvents.length > (dayLeaves.isNotEmpty ? 1 : 2))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Text(
+                                '+${dayEvents.length - (dayLeaves.isNotEmpty ? 1 : 2)} more',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? const Color(0xFF60A5FA)
+                                      : const Color(0xFF2563EB),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
               ),
@@ -2456,10 +2532,15 @@ class _CalendarScreenState extends State<CalendarScreen>
       return e.matchesApp(_selectedAppFilter);
     }).toList();
 
+    final dayReminders = provider.selectedDateReminders;
+    final dayNotes = provider.selectedDateNotes;
+
     final dateFormatted = _formatDateOverviewTitle(selectedDate);
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final textCol = isDark ? Colors.white : const Color(0xFF0F172A);
+    final totalCount =
+        dayLeaves.length + dayEvents.length + dayReminders.length + dayNotes.length;
 
     return Container(
       decoration: BoxDecoration(
@@ -2485,14 +2566,45 @@ class _CalendarScreenState extends State<CalendarScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'AGENDA',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        letterSpacing: 0.5,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          'AGENDA',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        if (totalCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.45)
+                                  : const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$totalCount item${totalCount == 1 ? '' : 's'}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? const Color(0xFF93C5FD)
+                                    : const Color(0xFF2563EB),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -2535,11 +2647,11 @@ class _CalendarScreenState extends State<CalendarScreen>
             ],
           ),
           const SizedBox(height: 12),
-          if (dayLeaves.isEmpty && dayEvents.isEmpty)
+          if (totalCount == 0)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'No events or holidays scheduled for this date.',
+                'No events, notes, or reminders scheduled for this date.',
                 style: TextStyle(
                   fontSize: 13,
                   color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
@@ -2547,15 +2659,410 @@ class _CalendarScreenState extends State<CalendarScreen>
               ),
             )
           else ...[
-            ...dayLeaves.map((h) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: _buildLeaveChip(h),
-                )),
-            ...dayEvents.map((e) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: _buildEventChip(e),
-                )),
+            if (dayLeaves.isNotEmpty) ...[
+              ...dayLeaves.map((h) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _buildLeaveChip(h),
+                  )),
+            ],
+            if (dayEvents.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'EVENTS (${dayEvents.length})',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              ...dayEvents.map((e) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _buildAgendaEventItem(
+                      e,
+                      isDark,
+                      onTap: () => _showEditEventDialog(e),
+                    ),
+                  )),
+            ],
+            if (dayReminders.isNotEmpty) ...[
+              if (dayEvents.isNotEmpty || dayLeaves.isNotEmpty)
+                const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'REMINDERS (${dayReminders.length})',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              ...dayReminders.map((r) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _buildAgendaReminderItem(r, provider, isDark),
+                  )),
+            ],
+            if (dayNotes.isNotEmpty) ...[
+              if (dayEvents.isNotEmpty ||
+                  dayLeaves.isNotEmpty ||
+                  dayReminders.isNotEmpty)
+                const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  'NOTES (${dayNotes.length})',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+              ...dayNotes.map((n) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _buildAgendaNoteItem(n, provider, isDark),
+                  )),
+            ],
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAgendaEventItem(
+    CalendarEvent e,
+    bool isDark, {
+    VoidCallback? onTap,
+  }) {
+    final startStr =
+        '${e.startTime.hour.toString().padLeft(2, '0')}:${e.startTime.minute.toString().padLeft(2, '0')}';
+    final endStr =
+        '${e.endTime.hour.toString().padLeft(2, '0')}:${e.endTime.minute.toString().padLeft(2, '0')}';
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF1E3A8A).withValues(alpha: 0.28)
+              : const Color(0xFFF0F7FF),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF1D4ED8).withValues(alpha: 0.45)
+                : const Color(0xFFDBEAFE),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 3,
+              height: e.description.trim().isNotEmpty ? 36 : 22,
+              margin: const EdgeInsets.only(top: 2, right: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2563EB),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 13,
+                        color: Color(0xFF2563EB),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$startStr - $endStr',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFF93C5FD)
+                              : const Color(0xFF1D4ED8),
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF0F172A).withValues(alpha: 0.5)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          e.category,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    e.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  if (e.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      e.description.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAgendaReminderItem(
+    CalendarReminder reminder,
+    CalendarProvider provider,
+    bool isDark,
+  ) {
+    final isDone = reminder.isCompleted;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF78350F).withValues(alpha: 0.22)
+            : const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFFD97706).withValues(alpha: 0.4)
+              : const Color(0xFFFDE68A),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: isDone
+                ? null
+                : () async {
+                    try {
+                      await provider.completeReminder(reminder.id);
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Failed: $e')),
+                        );
+                      }
+                    }
+                  },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1, right: 8),
+              child: Icon(
+                isDone
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 18,
+                color: isDone
+                    ? const Color(0xFF16A34A)
+                    : const Color(0xFFD97706),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (reminder.time.trim().isNotEmpty)
+                  Text(
+                    reminder.time.trim(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? const Color(0xFFFCD34D)
+                          : const Color(0xFFB45309),
+                    ),
+                  ),
+                Text(
+                  reminder.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    decoration: isDone ? TextDecoration.lineThrough : null,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                if (reminder.description.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    reminder.description.trim(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 17,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+            onPressed: () async {
+              try {
+                await provider.deleteReminder(reminder.id);
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed: $e')),
+                  );
+                }
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAgendaNoteItem(
+    CalendarDateNote note,
+    CalendarProvider provider,
+    bool isDark,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF4C1D95).withValues(alpha: 0.25)
+            : const Color(0xFFF5F3FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF7C3AED).withValues(alpha: 0.4)
+              : const Color(0xFFDDD6FE),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2, right: 8),
+            child: Icon(
+              Icons.sticky_note_2_rounded,
+              size: 17,
+              color: Color(0xFF7C3AED),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  note.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                if (note.content.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    note.content.trim(),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            icon: Icon(
+              Icons.delete_outline_rounded,
+              size: 17,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+            onPressed: () async {
+              try {
+                await provider.deleteDateNote(note.id);
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed: $e')),
+                  );
+                }
+              }
+            },
+          ),
         ],
       ),
     );

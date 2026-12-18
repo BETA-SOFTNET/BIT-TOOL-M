@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_exceptions.dart';
 import '../models/contact_model.dart';
 import '../services/contact_api_service.dart';
@@ -29,6 +30,45 @@ class ContactsProvider extends ChangeNotifier {
 
   /// IDs of contacts currently being deleted via backend API.
   final Set<String> _pendingDeleteIds = {};
+
+  /// IDs of contacts created from Bit tool (persisted locally since backend
+  /// /api/contacts/add only accepts name/email/phonenumber/role).
+  static const String _bitToolContactIdsKey = 'bit_tool_created_contact_ids';
+  final Set<String> _bitToolContactIds = {};
+  bool _bitToolIdsLoaded = false;
+
+  Future<void> _ensureBitToolIdsLoaded() async {
+    if (_bitToolIdsLoaded) return;
+    _bitToolIdsLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance()
+          .timeout(const Duration(milliseconds: 50));
+      final saved = prefs.getStringList(_bitToolContactIdsKey);
+      if (saved != null) {
+        _bitToolContactIds.addAll(saved);
+      }
+    } catch (_) {
+      // Ignore storage errors/timeouts in test/restricted environments
+    }
+  }
+
+  Future<void> _markAsBitToolContact(String id) async {
+    final cleanId = id.trim();
+    if (cleanId.isEmpty) return;
+    await _ensureBitToolIdsLoaded();
+    if (_bitToolContactIds.add(cleanId)) {
+      try {
+        final prefs = await SharedPreferences.getInstance()
+            .timeout(const Duration(milliseconds: 50));
+        await prefs.setStringList(
+          _bitToolContactIdsKey,
+          _bitToolContactIds.toList(),
+        );
+      } catch (_) {
+        // Ignore storage errors/timeouts in test/restricted environments
+      }
+    }
+  }
 
   /// Monotonically increasing request counter to discard stale async responses.
   int _activeRequestId = 0;
@@ -193,6 +233,7 @@ class ContactsProvider extends ChangeNotifier {
     }
 
     try {
+      await _ensureBitToolIdsLoaded();
       final items = await _apiService.getAllContacts();
 
       // Discard stale response if another request was triggered or account changed
@@ -205,7 +246,13 @@ class ContactsProvider extends ChangeNotifier {
         return;
       }
 
-      _contacts = items;
+      _contacts = items
+          .map(
+            (c) => _bitToolContactIds.contains(c.id)
+                ? c.copyWith(applicationName: 'Bit tool')
+                : c,
+          )
+          .toList();
       _pagination = ContactPagination(
         page: 1,
         limit: items.isNotEmpty ? items.length : 20,
@@ -280,6 +327,7 @@ class ContactsProvider extends ChangeNotifier {
     String? company,
     String? notes,
     String? role,
+    String applicationName = 'Bit tool',
   }) async {
     _isSubmitting = true;
     notifyListeners();
@@ -293,7 +341,12 @@ class ContactsProvider extends ChangeNotifier {
         company: company,
         notes: notes,
         role: role,
+        applicationName: applicationName,
       );
+
+      if (created.id.isNotEmpty) {
+        await _markAsBitToolContact(created.id);
+      }
 
       sessionProvider?.logActivity(
         iconName: 'person_add',
@@ -308,7 +361,7 @@ class ContactsProvider extends ChangeNotifier {
       // Refresh list from the backend to ensure authoritative data
       await fetchContacts(page: _pagination.page, forceRefresh: true);
 
-      return created;
+      return created.copyWith(applicationName: 'Bit tool');
     } finally {
       _isSubmitting = false;
       notifyListeners();
@@ -325,6 +378,7 @@ class ContactsProvider extends ChangeNotifier {
     String? company,
     String? notes,
     String? role,
+    String? applicationName,
   }) async {
     _isSubmitting = true;
     notifyListeners();
@@ -339,6 +393,7 @@ class ContactsProvider extends ChangeNotifier {
         company: company,
         notes: notes,
         role: role,
+        applicationName: applicationName,
       );
 
       sessionProvider?.logActivity(

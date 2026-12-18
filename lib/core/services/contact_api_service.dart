@@ -192,6 +192,7 @@ class ContactApiService {
     String? company,
     String? notes,
     String? role,
+    String applicationName = 'Bit tool',
   }) async {
     final token = await _requireToken();
     final uri = ApiConfig.contactAddUri;
@@ -202,6 +203,8 @@ class ContactApiService {
     final cleanCompany = (company ?? '').trim();
     final cleanNotes = (notes ?? '').trim();
     final cleanRole = (role ?? '').trim();
+    final cleanAppName =
+        applicationName.trim().isNotEmpty ? applicationName.trim() : 'Bit tool';
 
     final body = <String, dynamic>{
       'name': fullName.isNotEmpty ? fullName : cleanEmail,
@@ -246,6 +249,7 @@ class ContactApiService {
             company: cleanCompany,
             notes: cleanNotes,
             role: cleanRole,
+            applicationName: cleanAppName,
           );
         }
       }
@@ -260,6 +264,7 @@ class ContactApiService {
         company: cleanCompany,
         notes: cleanNotes,
         role: cleanRole,
+        applicationName: cleanAppName,
       );
     } catch (e) {
       _logError('createContact', e);
@@ -277,6 +282,7 @@ class ContactApiService {
     String? company,
     String? notes,
     String? role,
+    String? applicationName,
   }) async {
     final cleanId = id.trim();
     if (cleanId.isEmpty) {
@@ -292,7 +298,6 @@ class ContactApiService {
     final cleanCompany = (company ?? '').trim();
     final cleanNotes = (notes ?? '').trim();
     final cleanRole = (role ?? '').trim();
-
     final body = <String, dynamic>{
       'name': fullName.isNotEmpty ? fullName : cleanEmail,
       'email': cleanEmail,

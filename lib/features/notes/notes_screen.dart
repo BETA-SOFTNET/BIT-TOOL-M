@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/note_model.dart';
@@ -25,8 +23,6 @@ class _NotesScreenState extends State<NotesScreen> {
   bool _showInlinePalette = false;
   bool _isChecklistMode = false;
   final List<({TextEditingController controller, bool checked})> _checklistItems = [];
-  Uint8List? _attachedImageBytes;
-  String? _attachedImageName;
 
   final List<String> _filterTabs = [
     'All Apps',
@@ -127,10 +123,6 @@ class _NotesScreenState extends State<NotesScreen> {
     } else {
       buffer.write(_inlineContentController.text.trim());
     }
-    if (_attachedImageName != null && _attachedImageName!.isNotEmpty) {
-      if (buffer.isNotEmpty) buffer.writeln();
-      buffer.write('[Image: $_attachedImageName]');
-    }
     final content = buffer.toString().trim();
     if (title.isEmpty && content.isEmpty) return;
 
@@ -185,8 +177,6 @@ class _NotesScreenState extends State<NotesScreen> {
       _showInlinePalette = false;
       _isChecklistMode = false;
       _checklistItems.clear();
-      _attachedImageBytes = null;
-      _attachedImageName = null;
     });
   }
 
@@ -230,28 +220,6 @@ class _NotesScreenState extends State<NotesScreen> {
         _checklistItems.clear();
       }
     });
-  }
-
-  Future<void> _pickInlineImage() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        withData: true,
-      );
-      if (result != null && result.files.isNotEmpty && mounted) {
-        final file = result.files.first;
-        setState(() {
-          _attachedImageBytes = file.bytes;
-          _attachedImageName = file.name;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not pick image: $e')),
-        );
-      }
-    }
   }
 
   void _showNoteEditDialog(NoteModel note) {
@@ -767,60 +735,9 @@ class _NotesScreenState extends State<NotesScreen> {
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
-                  if (_attachedImageName != null) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          if (_attachedImageBytes != null)
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.memory(
-                                _attachedImageBytes!,
-                                width: 48,
-                                height: 48,
-                                fit: BoxFit.cover,
-                              ),
-                            )
-                          else
-                            const Icon(Icons.image_outlined, size: 28),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _attachedImageName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF334155),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 16),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () {
-                              setState(() {
-                                _attachedImageBytes = null;
-                                _attachedImageName = null;
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 16),
 
-                  // Bottom Action Bar: Palette + Checklist + Image + Cancel + Save Note
+                  // Bottom Action Bar: Palette + Checklist + Cancel + Save Note
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isNarrow = constraints.maxWidth < 420;
@@ -879,26 +796,69 @@ class _NotesScreenState extends State<NotesScreen> {
                                 ),
                               ),
                               SizedBox(width: isVeryNarrow ? 2 : 4),
-                              InkWell(
-                                onTap: _pickInlineImage,
-                                borderRadius: BorderRadius.circular(20),
+                              PopupMenuButton<String>(
+                                initialValue: _inlineCategory,
+                                tooltip: 'Select App',
+                                onSelected: (val) {
+                                  setState(() => _inlineCategory = val);
+                                },
+                                itemBuilder: (context) => [
+                                  for (final app in const [
+                                    'Bit tool',
+                                    'Cliks',
+                                    'BNX Mail',
+                                    'Cliks Business',
+                                  ])
+                                    PopupMenuItem<String>(
+                                      value: app,
+                                      child: Text(
+                                        app,
+                                        style: TextStyle(
+                                          fontWeight: _inlineCategory == app
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                                 child: Container(
-                                  padding: EdgeInsets.all(isVeryNarrow ? 4 : 6),
-                                  decoration: BoxDecoration(
-                                    color: _attachedImageName != null
-                                        ? const Color(0xFF2563EB)
-                                              .withValues(alpha: 0.14)
-                                        : Colors.transparent,
-                                    shape: BoxShape.circle,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: isVeryNarrow ? 6 : 8,
+                                    vertical: 4,
                                   ),
-                                  child: Icon(
-                                    Icons.image_outlined,
-                                    size: 19,
-                                    color: _attachedImageName != null
-                                        ? const Color(0xFF2563EB)
-                                        : (isDark
-                                              ? const Color(0xFFCBD5E1)
-                                              : const Color(0xFF475569)),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? const Color(0xFF334155)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _inlineCategory,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? const Color(0xFFE2E8F0)
+                                              : const Color(0xFF334155),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        Icons.arrow_drop_down_rounded,
+                                        size: 16,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -1072,7 +1032,12 @@ class _NotesScreenState extends State<NotesScreen> {
                   padding: const EdgeInsets.only(right: 10),
                   child: InkWell(
                     onTap: () {
-                      setState(() => _selectedFilter = tab);
+                      setState(() {
+                        _selectedFilter = tab;
+                        if (tab != 'All Apps' && tab != 'Archived') {
+                          _inlineCategory = tab;
+                        }
+                      });
                       notesProvider.setFilter(tab);
                     },
                     borderRadius: BorderRadius.circular(20),
@@ -1539,14 +1504,20 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Widget _buildCategoryBadge(String category) {
-    String label = category.toUpperCase();
-    Widget? leadingIcon;
+    final normalized = category.trim().toLowerCase();
+    final String label = category.trim().isEmpty
+        ? 'BIT TOOL'
+        : category.trim().toUpperCase();
+    IconData iconData = Icons.note_alt_outlined;
 
-    if (category.toLowerCase() == 'bnx mail') {
-      leadingIcon = const Padding(
-        padding: EdgeInsets.only(right: 4),
-        child: Icon(Icons.near_me_rounded, size: 11, color: Color(0xFF0F172A)),
-      );
+    if (normalized == 'bnx mail') {
+      iconData = Icons.near_me_rounded;
+    } else if (normalized == 'cliks') {
+      iconData = Icons.chat_bubble_outline_rounded;
+    } else if (normalized == 'cliks business') {
+      iconData = Icons.work_outline_rounded;
+    } else if (normalized == 'bit tool') {
+      iconData = Icons.handyman_outlined;
     }
 
     return Container(
@@ -1558,7 +1529,10 @@ class _NotesScreenState extends State<NotesScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (leadingIcon != null) leadingIcon,
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Icon(iconData, size: 11, color: const Color(0xFF0F172A)),
+          ),
           Text(
             label,
             style: const TextStyle(

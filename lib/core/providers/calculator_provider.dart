@@ -52,6 +52,7 @@ class CalculatorProvider extends ChangeNotifier {
   String _equation = '';
   final List<String> _history = [];
   final List<HistorySection> _historySections = [];
+  String? _activeHistorySessionId;
 
   // --- API State: Sessions & Compare ---
   CalculatorStatus _status = CalculatorStatus.initial;
@@ -171,6 +172,7 @@ class CalculatorProvider extends ChangeNotifier {
     _allSessions = [];
     _compareSessions = [];
     _historySections.clear();
+    _activeHistorySessionId = null;
     _history.clear();
     _status = CalculatorStatus.initial;
     _errorMessage = null;
@@ -833,7 +835,6 @@ class CalculatorProvider extends ChangeNotifier {
     _display = '0';
     _equation = '';
 
-    saveCurrentToHistory();
     notifyListeners();
   }
 
@@ -878,6 +879,7 @@ class CalculatorProvider extends ChangeNotifier {
     _display = '0';
     _equation = '';
     _comparisonRows.clear();
+    _activeHistorySessionId = null;
 
     notifyListeners();
   }
@@ -1051,19 +1053,16 @@ class CalculatorProvider extends ChangeNotifier {
     for (final row in _comparisonRows) {
       row.removeSide(sideKey);
     }
-    saveCurrentToHistory();
     notifyListeners();
   }
 
   void clearComparisonRows() {
     _comparisonRows.clear();
-    saveCurrentToHistory();
     notifyListeners();
   }
 
   void addComparisonRow() {
     _comparisonRows.add(ComparisonRow());
-    saveCurrentToHistory();
     notifyListeners();
   }
 
@@ -1098,7 +1097,6 @@ class CalculatorProvider extends ChangeNotifier {
       if (sideDiscounts != null) {
         sideDiscounts.forEach((side, d) => row.setDiscount(side, d));
       }
-      saveCurrentToHistory();
       notifyListeners();
     }
   }
@@ -1106,7 +1104,6 @@ class CalculatorProvider extends ChangeNotifier {
   void removeComparisonRow(int index) {
     if (index >= 0 && index < _comparisonRows.length) {
       _comparisonRows.removeAt(index);
-      saveCurrentToHistory();
       notifyListeners();
     }
   }
@@ -1187,11 +1184,13 @@ class CalculatorProvider extends ChangeNotifier {
 
   // --- Local In-Memory History (Beta Calc) ---
   void saveCurrentToHistory() {
+    final sessionId =
+        _activeHistorySessionId ?? DateTime.now().millisecondsSinceEpoch.toString();
     HistorySection? newSection;
     if (_activeMode == CalcMode.compare) {
       if (_comparisonRows.isEmpty) return;
       newSection = HistorySection(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: sessionId,
         timestamp: DateTime.now(),
         comparisonRows: List.from(_comparisonRows),
         type: CalculationType.comparison,
@@ -1203,7 +1202,7 @@ class CalculatorProvider extends ChangeNotifier {
     } else {
       if (_tapeEntries.isEmpty) return;
       newSection = HistorySection(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: sessionId,
         timestamp: DateTime.now(),
         tapeEntries: List.from(_tapeEntries),
         type: CalculationType.tape,
@@ -1211,20 +1210,36 @@ class CalculatorProvider extends ChangeNotifier {
       );
     }
 
+    final existingIdx =
+        _historySections.indexWhere((s) => s.id == sessionId);
+    if (existingIdx != -1) {
+      _historySections.removeAt(existingIdx);
+      _historySections.insert(0, newSection);
+      _activeHistorySessionId = sessionId;
+      notifyListeners();
+      return;
+    }
+
     if (_historySections.isNotEmpty) {
       final last = _historySections.first;
       if (last.type == newSection.type &&
-          last.totalValue == newSection.totalValue) {
+          last.totalValue == newSection.totalValue &&
+          (last.tapeEntries?.length ?? last.comparisonRows?.length ?? 0) ==
+              (newSection.tapeEntries?.length ??
+                  newSection.comparisonRows?.length ??
+                  0)) {
         return;
       }
     }
 
+    _activeHistorySessionId = sessionId;
     _historySections.insert(0, newSection);
     notifyListeners();
   }
 
   void restoreHistorySection(String id) {
     final section = _historySections.firstWhere((s) => s.id == id);
+    _activeHistorySessionId = id;
     if (section.type == CalculationType.comparison) {
       _comparisonRows.clear();
       _comparisonRows.addAll(List.from(section.comparisonRows!));

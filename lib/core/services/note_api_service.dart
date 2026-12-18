@@ -90,10 +90,12 @@ class NoteApiService {
     final payload = <String, dynamic>{
       'title': title,
       'content': content,
-      'color': color ?? '#A7F3D0',
+      'color': color ?? '#FFFFFF',
       'isPinned': isPinned,
-      if (applicationName != null && applicationName.trim().isNotEmpty)
+      if (applicationName != null && applicationName.trim().isNotEmpty) ...{
         'applicationName': applicationName.trim(),
+        'appName': applicationName.trim(),
+      },
     };
 
     if (kDebugMode) {
@@ -135,8 +137,10 @@ class NoteApiService {
       if (color != null) 'color': color,
       if (isPinned != null) 'isPinned': isPinned,
       if (isArchived != null) 'isArchived': isArchived,
-      if (applicationName != null && applicationName.trim().isNotEmpty)
+      if (applicationName != null && applicationName.trim().isNotEmpty) ...{
         'applicationName': applicationName.trim(),
+        'appName': applicationName.trim(),
+      },
     };
 
     if (kDebugMode) {

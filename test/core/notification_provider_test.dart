@@ -408,6 +408,70 @@ void main() {
 
         expect(provider.notifications, isEmpty);
         expect(provider.unreadCount, 0);
+        provider.dispose();
+      },
+    );
+
+    testWidgets(
+      'TEST L: Polls Notification API every 10 seconds while authenticated and stops on sign out',
+      (tester) async {
+        await storage.saveToken('TOKEN_POLL');
+
+        int pollCalls = 0;
+        final mockClient = MockClient((request) async {
+          if (request.url.path.endsWith('/notifications')) {
+            pollCalls++;
+            return http.Response(
+              '[{"id": "n-$pollCalls", "title": "Poll $pollCalls", "message": "msg", "isRead": false}]',
+              200,
+            );
+          }
+          if (request.url.path == '/api/users/me') {
+            return http.Response(dummyUserJson, 200);
+          }
+          return http.Response('Error', 400);
+        });
+
+        final authProvider = AuthProvider(
+          authStorage: storage,
+          userApiService: UserApiService(
+            apiClient: ApiClient(client: mockClient),
+            authStorage: storage,
+          ),
+        );
+        await authProvider.initializeAuth(autoLogin: true);
+
+        final apiService = NotificationApiService(
+          apiClient: ApiClient(client: mockClient),
+          authStorage: storage,
+        );
+
+        final provider = NotificationProvider(
+          apiService: apiService,
+          authProvider: authProvider,
+        );
+        await tester.pump();
+
+        expect(pollCalls, 1);
+        expect(provider.notifications.first.id, 'n-1');
+
+        // Advance 10 seconds -> 2nd call
+        await tester.pump(const Duration(seconds: 10));
+        expect(pollCalls, 2);
+        expect(provider.notifications.first.id, 'n-2');
+
+        // Advance another 10 seconds -> 3rd call
+        await tester.pump(const Duration(seconds: 10));
+        expect(pollCalls, 3);
+        expect(provider.notifications.first.id, 'n-3');
+
+        // Sign out -> stops polling
+        await authProvider.signOut();
+        provider.updateAuth(authProvider);
+        await tester.pump(const Duration(seconds: 30));
+        expect(pollCalls, 3);
+
+        provider.dispose();
       },
     );
   });

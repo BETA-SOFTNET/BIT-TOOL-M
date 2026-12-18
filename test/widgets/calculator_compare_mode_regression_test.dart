@@ -441,7 +441,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Initially in GST mode (% GST tab active)
-      expect(find.text('% GST'), findsWidgets);
+      expect(find.text('GST'), findsWidgets);
       expect(find.text('INR'), findsWidgets);
       expect(find.text('Compare'), findsWidgets);
 

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_exceptions.dart';
 import '../models/note_model.dart';
 import '../services/note_api_service.dart';
@@ -31,6 +33,7 @@ class NotesProvider extends ChangeNotifier {
   final Set<String> _pendingDeleteIds = {};
   final Set<String> _pendingPinIds = {};
   final Set<String> _pendingArchiveIds = {};
+  final Map<String, String> _localAppOverrides = {};
 
   /// Monotonically increasing request counter to discard stale async responses.
   int _activeRequestId = 0;
@@ -197,7 +200,8 @@ class NotesProvider extends ChangeNotifier {
         return;
       }
 
-      _notes = _sortNotes(fetchedNotes);
+      _notes = _sortNotes(_applyAppOverrides(fetchedNotes));
+      _hydrateAppOverridesInBackground();
       _status = NotesStatus.loaded;
       _errorMessage = null;
 
@@ -254,7 +258,19 @@ class NotesProvider extends ChangeNotifier {
         applicationName: applicationName,
       );
 
-      _notes.insert(0, createdNote);
+      final requestedApp = applicationName?.trim();
+      if (requestedApp != null && requestedApp.isNotEmpty) {
+        _localAppOverrides[createdNote.id] = requestedApp;
+        _saveAppOverride(createdNote.id, requestedApp);
+      }
+      final effectiveNote = (requestedApp != null &&
+              requestedApp.isNotEmpty &&
+              createdNote.applicationName.trim().toLowerCase() !=
+                  requestedApp.toLowerCase())
+          ? createdNote.copyWith(applicationName: requestedApp)
+          : createdNote;
+
+      _notes.insert(0, effectiveNote);
       _notes = _sortNotes(_notes);
 
       sessionProvider?.logActivity(
@@ -324,11 +340,23 @@ class NotesProvider extends ChangeNotifier {
         applicationName: category,
       );
 
+      final requestedApp = category?.trim();
+      if (requestedApp != null && requestedApp.isNotEmpty) {
+        _localAppOverrides[id] = requestedApp;
+        _saveAppOverride(id, requestedApp);
+      }
+      final effectiveNote = (requestedApp != null &&
+              requestedApp.isNotEmpty &&
+              updatedNote.applicationName.trim().toLowerCase() !=
+                  requestedApp.toLowerCase())
+          ? updatedNote.copyWith(applicationName: requestedApp)
+          : updatedNote;
+
       final index = _notes.indexWhere((n) => n.id == id);
       if (index != -1) {
-        _notes[index] = updatedNote;
+        _notes[index] = effectiveNote;
       } else {
-        _notes.insert(0, updatedNote);
+        _notes.insert(0, effectiveNote);
       }
       _notes = _sortNotes(_notes);
 
@@ -506,6 +534,65 @@ class NotesProvider extends ChangeNotifier {
       return dateB.compareTo(dateA);
     });
     return sorted;
+  }
+
+  String get _appOverridesKey =>
+      'notes_app_overrides_${_currentUserId ?? 'default'}';
+
+  List<NoteModel> _applyAppOverrides(List<NoteModel> notes) {
+    if (_localAppOverrides.isEmpty) return notes;
+    return [
+      for (final note in notes)
+        if (_localAppOverrides.containsKey(note.id) &&
+            _localAppOverrides[note.id]!.isNotEmpty &&
+            note.applicationName.trim().toLowerCase() !=
+                _localAppOverrides[note.id]!.trim().toLowerCase())
+          note.copyWith(applicationName: _localAppOverrides[note.id])
+        else
+          note,
+    ];
+  }
+
+  void _hydrateAppOverridesInBackground() {
+    _loadAppOverrides().then((persisted) {
+      if (persisted.isEmpty || _notes.isEmpty) return;
+      bool changed = false;
+      for (final entry in persisted.entries) {
+        if (!_localAppOverrides.containsKey(entry.key)) {
+          _localAppOverrides[entry.key] = entry.value;
+          changed = true;
+        }
+      }
+      if (changed) {
+        _notes = _sortNotes(_applyAppOverrides(_notes));
+        notifyListeners();
+      }
+    }).catchError((_) {});
+  }
+
+  Future<Map<String, String>> _loadAppOverrides() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_appOverridesKey);
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return decoded.map(
+          (k, v) => MapEntry(k.toString(), v.toString()),
+        );
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  Future<void> _saveAppOverride(String noteId, String appName) async {
+    if (noteId.trim().isEmpty || appName.trim().isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final current = await _loadAppOverrides();
+      current[noteId] = appName.trim();
+      await prefs.setString(_appOverridesKey, jsonEncode(current));
+    } catch (_) {}
   }
 
   String _resolveErrorMessage(Object error) {

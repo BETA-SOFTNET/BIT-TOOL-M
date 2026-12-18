@@ -1930,7 +1930,9 @@ class _RegisterAccountTypeScreenState
             child: Row(
               children: [
                 InkWell(
-                  onTap: _openCountryPickerDialog,
+                  onTap: _countryOptions.length > 1
+                      ? _openCountryPickerDialog
+                      : null,
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1944,12 +1946,14 @@ class _RegisterAccountTypeScreenState
                           _selectedCountry.flag,
                           style: const TextStyle(fontSize: 16),
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.arrow_drop_down,
-                          color: Color(0xFF64748B),
-                          size: 18,
-                        ),
+                        if (_countryOptions.length > 1) ...[
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.arrow_drop_down,
+                            color: Color(0xFF64748B),
+                            size: 18,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -7025,53 +7029,7 @@ class _CountryPickerDialogState extends State<_CountryPickerDialog> {
 }
 
 const List<CountryOption> _countryOptions = [
-  CountryOption(flag: '🇦🇫', code: '+93', name: 'Afghanistan'),
-  CountryOption(flag: '🇦🇺', code: '+61', name: 'Australia'),
-  CountryOption(flag: '🇦🇹', code: '+43', name: 'Austria'),
-  CountryOption(flag: '🇧🇩', code: '+880', name: 'Bangladesh'),
-  CountryOption(flag: '🇧🇪', code: '+32', name: 'Belgium'),
-  CountryOption(flag: '🇧🇷', code: '+55', name: 'Brazil'),
-  CountryOption(flag: '🇨🇦', code: '+1', name: 'Canada'),
-  CountryOption(flag: '🇨🇳', code: '+86', name: 'China'),
-  CountryOption(flag: '🇩🇰', code: '+45', name: 'Denmark'),
-  CountryOption(flag: '🇪🇬', code: '+20', name: 'Egypt'),
-  CountryOption(flag: '🇫🇮', code: '+358', name: 'Finland'),
-  CountryOption(flag: '🇫🇷', code: '+33', name: 'France'),
-  CountryOption(flag: '🇩🇪', code: '+49', name: 'Germany'),
   CountryOption(flag: '🇮🇳', code: '+91', name: 'India'),
-  CountryOption(flag: '🇮🇩', code: '+62', name: 'Indonesia'),
-  CountryOption(flag: '🇮🇪', code: '+353', name: 'Ireland'),
-  CountryOption(flag: '🇮🇱', code: '+972', name: 'Israel'),
-  CountryOption(flag: '🇮🇹', code: '+39', name: 'Italy'),
-  CountryOption(flag: '🇯🇵', code: '+81', name: 'Japan'),
-  CountryOption(flag: '🇰🇪', code: '+254', name: 'Kenya'),
-  CountryOption(flag: '🇲🇾', code: '+60', name: 'Malaysia'),
-  CountryOption(flag: '🇲🇽', code: '+52', name: 'Mexico'),
-  CountryOption(flag: '🇳🇱', code: '+31', name: 'Netherlands'),
-  CountryOption(flag: '🇳🇿', code: '+64', name: 'New Zealand'),
-  CountryOption(flag: '🇳🇬', code: '+234', name: 'Nigeria'),
-  CountryOption(flag: '🇳🇴', code: '+47', name: 'Norway'),
-  CountryOption(flag: '🇵🇰', code: '+92', name: 'Pakistan'),
-  CountryOption(flag: '🇵🇭', code: '+63', name: 'Philippines'),
-  CountryOption(flag: '🇵🇱', code: '+48', name: 'Poland'),
-  CountryOption(flag: '🇵🇹', code: '+351', name: 'Portugal'),
-  CountryOption(flag: '🇶🇦', code: '+974', name: 'Qatar'),
-  CountryOption(flag: '🇷🇺', code: '+7', name: 'Russia'),
-  CountryOption(flag: '🇸🇦', code: '+966', name: 'Saudi Arabia'),
-  CountryOption(flag: '🇸🇬', code: '+65', name: 'Singapore'),
-  CountryOption(flag: '🇿🇦', code: '+27', name: 'South Africa'),
-  CountryOption(flag: '🇰🇷', code: '+82', name: 'South Korea'),
-  CountryOption(flag: '🇪🇸', code: '+34', name: 'Spain'),
-  CountryOption(flag: '🇱🇰', code: '+94', name: 'Sri Lanka'),
-  CountryOption(flag: '🇸🇪', code: '+46', name: 'Sweden'),
-  CountryOption(flag: '🇨🇭', code: '+41', name: 'Switzerland'),
-  CountryOption(flag: '🇹🇭', code: '+66', name: 'Thailand'),
-  CountryOption(flag: '🇹🇷', code: '+90', name: 'Turkey'),
-  CountryOption(flag: '🇺🇦', code: '+380', name: 'Ukraine'),
-  CountryOption(flag: '🇦🇪', code: '+971', name: 'United Arab Emirates'),
-  CountryOption(flag: '🇬🇧', code: '+44', name: 'United Kingdom'),
-  CountryOption(flag: '🇺🇸', code: '+1', name: 'United States'),
-  CountryOption(flag: '🇻🇳', code: '+84', name: 'Vietnam'),
 ];
 
 class _ChoiceCard extends StatefulWidget {

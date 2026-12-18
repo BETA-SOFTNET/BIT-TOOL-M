@@ -293,6 +293,7 @@ class CalendarProvider extends ChangeNotifier {
       );
 
       if (requestId != _activeRequestId) return;
+      list.sort((a, b) => a.startTime.compareTo(b.startTime));
       _events = list;
       _status = CalendarStatus.loaded;
       notifyListeners();
@@ -365,7 +366,16 @@ class CalendarProvider extends ChangeNotifier {
         location: location,
       );
 
-      _events.add(created);
+      if (created.id.isNotEmpty) {
+        final existingIdx = _events.indexWhere((e) => e.id == created.id);
+        if (existingIdx != -1) {
+          _events[existingIdx] = created;
+        } else {
+          _events.add(created);
+        }
+      } else {
+        _events.add(created);
+      }
       _events.sort((a, b) => a.startTime.compareTo(b.startTime));
 
       sessionProvider?.logActivity(
@@ -377,9 +387,6 @@ class CalendarProvider extends ChangeNotifier {
         description: 'Created event: "${created.title}"',
         category: 'Calendar',
       );
-
-      // Trigger authoritative synchronization with backend
-      fetchMonthEvents(forceRefresh: true).ignore();
 
       return created;
     } catch (e) {
@@ -560,8 +567,22 @@ class CalendarProvider extends ChangeNotifier {
         description: description,
       );
 
-      if (reminder.date == formatDate(_selectedDate)) {
-        _selectedDateReminders.add(reminder);
+      final resolvedReminder =
+          reminder.date.trim().isEmpty ? reminder.copyWith(date: date) : reminder;
+      final selectedDateStr = formatDate(_selectedDate);
+      if (resolvedReminder.date == selectedDateStr || date == selectedDateStr) {
+        if (resolvedReminder.id.isNotEmpty) {
+          final existingIdx = _selectedDateReminders.indexWhere(
+            (r) => r.id == resolvedReminder.id,
+          );
+          if (existingIdx != -1) {
+            _selectedDateReminders[existingIdx] = resolvedReminder;
+          } else {
+            _selectedDateReminders.add(resolvedReminder);
+          }
+        } else {
+          _selectedDateReminders.add(resolvedReminder);
+        }
       }
 
       sessionProvider?.logActivity(
@@ -570,11 +591,11 @@ class CalendarProvider extends ChangeNotifier {
         module: 'Calendar',
         duration: '150ms',
         status: 'Success',
-        description: 'Created reminder: "${reminder.title}"',
+        description: 'Created reminder: "${resolvedReminder.title}"',
         category: 'Calendar',
       );
 
-      return reminder;
+      return resolvedReminder;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[CalendarProvider] Failed to create reminder: $e');
@@ -678,11 +699,25 @@ class CalendarProvider extends ChangeNotifier {
         content: content,
       );
 
-      if (note.date == formatDate(_selectedDate)) {
-        _selectedDateNotes.add(note);
+      final resolvedNote =
+          note.date.trim().isEmpty ? note.copyWith(date: date) : note;
+      final selectedDateStr = formatDate(_selectedDate);
+      if (resolvedNote.date == selectedDateStr || date == selectedDateStr) {
+        if (resolvedNote.id.isNotEmpty) {
+          final existingIdx = _selectedDateNotes.indexWhere(
+            (n) => n.id == resolvedNote.id,
+          );
+          if (existingIdx != -1) {
+            _selectedDateNotes[existingIdx] = resolvedNote;
+          } else {
+            _selectedDateNotes.add(resolvedNote);
+          }
+        } else {
+          _selectedDateNotes.add(resolvedNote);
+        }
       }
 
-      return note;
+      return resolvedNote;
     } catch (e) {
       if (kDebugMode) {
         debugPrint('[CalendarProvider] Failed to create date note: $e');
