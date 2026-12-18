@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' as riverpod;
 import 'package:provider/provider.dart';
 import '../../core/models/user_model.dart';
 import '../../core/providers/theme_provider.dart';
@@ -7,6 +8,12 @@ import '../../core/widgets/user_avatar.dart';
 import '../auth/sign_in_screen.dart';
 import '../../core/auth/auth_storage.dart';
 import '../manage_account/core/network/token_service.dart';
+import '../manage_account/data/providers/account_provider.dart';
+import '../manage_account/data/providers/settings_provider.dart';
+import '../manage_account/data/repositories/settings_repository.dart';
+import '../manage_account/data/repositories/user_repository.dart';
+import '../manage_account/models/account_model.dart';
+import '../manage_account/models/user_settings_model.dart';
 import '../manage_account/presentation/manage_account_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -19,6 +26,243 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _fallbackDarkMode = false;
   bool _isRefreshing = false;
+  UserModel? _apiUser;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadAccountDetails();
+    });
+  }
+
+  Future<void> _loadAccountDetails({bool forceRefresh = false}) async {
+    if (!mounted) return;
+
+    AuthProvider? authProvider;
+    try {
+      authProvider = Provider.of<AuthProvider?>(context, listen: false);
+    } catch (_) {
+      authProvider = null;
+    }
+
+    final authStorage = authProvider?.authStorage ?? AuthStorage();
+    final storedAuthToken = await authStorage.getToken();
+    final serviceToken = await TokenService.getAccessToken();
+    final hasToken =
+        (storedAuthToken != null && storedAuthToken.trim().isNotEmpty) ||
+        (serviceToken != null && serviceToken.trim().isNotEmpty);
+
+    // Avoid network calls in unauthenticated guest state or isolated widget tests.
+    if (!hasToken && authProvider?.user == null) {
+      return;
+    }
+
+    if ((storedAuthToken == null || storedAuthToken.trim().isEmpty) &&
+        serviceToken != null &&
+        serviceToken.trim().isNotEmpty) {
+      await authStorage.saveToken(serviceToken.trim());
+    }
+
+    if (authProvider != null && (authProvider.user == null || forceRefresh)) {
+      try {
+        await authProvider.fetchCurrentUser(isRetry: forceRefresh);
+      } catch (_) {}
+    }
+
+    // Read Riverpod account/settings state if ProviderScope is mounted
+    AccountModel? activeAccount;
+    UserSettings? riverpodSettings;
+    try {
+      if (mounted) {
+        final container = riverpod.ProviderScope.containerOf(
+          context,
+          listen: false,
+        );
+        final accounts = container.read(accountsProvider);
+        for (final acc in accounts) {
+          if (acc.isActive && acc.id != 'loading' && acc.email.isNotEmpty) {
+            activeAccount = acc;
+            break;
+          }
+        }
+        riverpodSettings = container.read(settingsProvider).settings;
+      }
+    } catch (_) {}
+
+    final storedEmail = await TokenService.getUserEmail();
+    final targetEmail =
+        (authProvider?.user?.email ??
+                activeAccount?.email ??
+                storedEmail ??
+                '')
+            .trim()
+            .toLowerCase();
+
+    Map<String, dynamic>? profileData;
+    UserSettings? fetchedSettings = riverpodSettings;
+    List<AccountModel> mailboxes = const [];
+    List<Map<String, dynamic>> subIds = const [];
+
+    await Future.wait([
+      UserRepository.getProfileData(
+        email: targetEmail.isNotEmpty ? targetEmail : null,
+      ).then((v) => profileData = v).catchError((_) => null),
+      if (fetchedSettings == null || forceRefresh)
+        SettingsRepository.getSettings()
+            .then((v) => fetchedSettings = v)
+            .catchError((_) => const UserSettings()),
+      UserRepository.getMailboxes()
+          .then((v) => mailboxes = v)
+          .catchError((_) => <AccountModel>[]),
+      UserRepository.listSubIds()
+          .then((v) => subIds = v)
+          .catchError((_) => <Map<String, dynamic>>[]),
+    ]);
+
+    if (!mounted) return;
+
+    AccountModel? matchedMailbox;
+    if (mailboxes.isNotEmpty) {
+      matchedMailbox = mailboxes.firstWhere(
+        (m) =>
+            targetEmail.isNotEmpty &&
+            m.email.trim().toLowerCase() == targetEmail,
+        orElse: () => mailboxes.firstWhere(
+          (m) => m.isActive,
+          orElse: () => mailboxes.first,
+        ),
+      );
+    }
+
+    Map<String, dynamic>? matchedSubId;
+    if (subIds.isNotEmpty) {
+      for (final s in subIds) {
+        final sEmail = s['email']?.toString().trim().toLowerCase() ?? '';
+        if (targetEmail.isNotEmpty && sEmail == targetEmail) {
+          matchedSubId = s;
+          break;
+        }
+      }
+      matchedSubId ??= subIds.first;
+    }
+
+    String? firstNonEmpty(List<dynamic> candidates) {
+      for (final c in candidates) {
+        final s = c?.toString().trim() ?? '';
+        if (s.isNotEmpty && s != 'null') return s;
+      }
+      return null;
+    }
+
+    final authUser = authProvider?.user;
+    final resolvedEmail = firstNonEmpty([
+      authUser?.email,
+      activeAccount?.email,
+      matchedMailbox?.email,
+      profileData?['email'],
+      profileData?['emailAddress'],
+      storedEmail,
+    ]);
+
+    if (resolvedEmail == null) return;
+
+    final resolvedFirstName = firstNonEmpty([
+      authUser?.firstName,
+      profileData?['firstName'],
+      matchedSubId?['firstName'],
+    ]);
+    final resolvedLastName = firstNonEmpty([
+      authUser?.lastName,
+      profileData?['lastName'],
+      matchedSubId?['lastName'],
+    ]);
+    final resolvedFullName = firstNonEmpty([
+      authUser?.fullName,
+      profileData?['fullName'],
+      profileData?['name'],
+      activeAccount?.name != 'User' ? activeAccount?.name : null,
+      matchedMailbox?.name,
+      await TokenService.getUserName(),
+    ]);
+
+    final resolvedAccountType = firstNonEmpty([
+      authUser?.accountType,
+      profileData?['accountType'],
+      profileData?['mode'],
+      profileData?['role'],
+      activeAccount?.accountType,
+      matchedMailbox?.accountType,
+      matchedSubId?['role'],
+    ]);
+
+    final resolvedPhone = firstNonEmpty([
+      authUser?.phoneNumber,
+      fetchedSettings?.phoneNumber,
+      profileData?['phoneNumber'],
+      profileData?['phone'],
+      activeAccount?.phone,
+      matchedMailbox?.phone,
+      matchedSubId?['phoneNumber'],
+    ]);
+
+    final resolvedRecoveryEmail = firstNonEmpty([
+      authUser?.recoveryEmail,
+      profileData?['recoveryEmail'],
+      activeAccount?.recoveryEmail,
+      matchedMailbox?.recoveryEmail,
+      matchedSubId?['recoveryEmail'],
+    ]);
+
+    String? formatDate(DateTime? dt) {
+      if (dt == null) return null;
+      final m = dt.month.toString().padLeft(2, '0');
+      final d = dt.day.toString().padLeft(2, '0');
+      return '${dt.year}-$m-$d';
+    }
+
+    final resolvedDob = firstNonEmpty([
+      authUser?.dob,
+      profileData?['dob'],
+      profileData?['dateOfBirth'],
+      profileData?['birthDate'],
+      formatDate(activeAccount?.dob),
+      formatDate(matchedMailbox?.dob),
+    ]);
+
+    final resolvedAvatar = firstNonEmpty([
+      authUser?.profilePictureUrl,
+      fetchedSettings?.profilePictureUrl,
+      profileData?['profilePictureUrl'],
+      profileData?['avatarUrl'],
+      activeAccount?.avatarUrl,
+      matchedMailbox?.avatarUrl,
+    ]);
+
+    final resolvedIsPrimary =
+        (authUser?.isPrimary ?? false) ||
+        (matchedMailbox?.isActive ?? false) ||
+        (profileData?['isPrimary'] == true);
+
+    if (!mounted) return;
+    setState(() {
+      _apiUser = UserModel(
+        id: authUser?.id ?? 0,
+        email: resolvedEmail,
+        firstName: resolvedFirstName,
+        lastName: resolvedLastName,
+        fullName: resolvedFullName,
+        profilePictureUrl: resolvedAvatar,
+        role: authUser?.role ?? matchedSubId?['role']?.toString(),
+        accountType: resolvedAccountType,
+        isPrimary: resolvedIsPrimary,
+        phoneNumber: resolvedPhone,
+        recoveryEmail: resolvedRecoveryEmail,
+        dob: resolvedDob,
+        organization: authUser?.organization,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,27 +342,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  String _formatStorageString(UserModel? user) {
-    if (user == null) return '0.00 GB / 15.00 GB';
-    final num usedBytes = user.storageUsed ?? 0;
-    final num limitBytes = (user.storageLimit != null && user.storageLimit! > 0)
-        ? user.storageLimit!
-        : (15 * 1024 * 1024 * 1024);
-    final double usedGb = usedBytes / (1024 * 1024 * 1024);
-    final double limitGb = limitBytes / (1024 * 1024 * 1024);
-    return '${usedGb.toStringAsFixed(2)} GB / ${limitGb.toStringAsFixed(2)} GB';
-  }
-
-  double _getStorageProgress(UserModel? user) {
-    if (user == null) return 0.0;
-    final num usedBytes = user.storageUsed ?? 0;
-    final num limitBytes = (user.storageLimit != null && user.storageLimit! > 0)
-        ? user.storageLimit!
-        : (15 * 1024 * 1024 * 1024);
-    if (limitBytes <= 0) return 0.0;
-    return (usedBytes / limitBytes).clamp(0.0, 1.0).toDouble();
-  }
-
   // ── Profile Card ──────────────────────────────────────────────────────────
   Widget _buildProfileCard(bool isDark) {
     AuthProvider? authProvider;
@@ -128,7 +351,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       authProvider = null;
     }
 
-    final user = authProvider?.user;
+    final authUser = authProvider?.user;
+    final user = _mergeUser(authUser, _apiUser);
     final isLoading = authProvider?.isLoading ?? false;
     final hasError = authProvider?.hasError ?? false;
 
@@ -250,6 +474,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           setState(() => _isRefreshing = true);
                           try {
                             await authProvider?.fetchCurrentUser(isRetry: true);
+                            await _loadAccountDetails(forceRefresh: true);
                           } finally {
                             if (mounted) setState(() => _isRefreshing = false);
                           }
@@ -281,13 +506,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Dynamic Info Tiles Grid
           _buildInfoGrid(isDark, user),
-
-          const SizedBox(height: 16),
-
-          // Storage Bar Section
-          _buildStorageSection(isDark, user),
         ],
       ),
+    );
+  }
+
+  UserModel? _mergeUser(UserModel? primary, UserModel? fallback) {
+    if (primary == null) return fallback;
+    if (fallback == null) return primary;
+
+    String? pick(String? a, String? b) {
+      if (a != null && a.trim().isNotEmpty && a.trim() != 'null') return a;
+      if (b != null && b.trim().isNotEmpty && b.trim() != 'null') return b;
+      return null;
+    }
+
+    return UserModel(
+      id: primary.id != 0 ? primary.id : fallback.id,
+      email: primary.email.trim().isNotEmpty ? primary.email : fallback.email,
+      firstName: pick(primary.firstName, fallback.firstName),
+      lastName: pick(primary.lastName, fallback.lastName),
+      fullName: pick(primary.fullName, fallback.fullName),
+      profilePictureUrl: pick(
+        primary.profilePictureUrl,
+        fallback.profilePictureUrl,
+      ),
+      role: pick(primary.role, fallback.role),
+      accountType: pick(primary.accountType, fallback.accountType),
+      storageUsed: primary.storageUsed ?? fallback.storageUsed,
+      storageLimit: primary.storageLimit ?? fallback.storageLimit,
+      isPrimary: primary.isPrimary || fallback.isPrimary,
+      phoneNumber: pick(primary.phoneNumber, fallback.phoneNumber),
+      recoveryEmail: pick(primary.recoveryEmail, fallback.recoveryEmail),
+      dob: pick(primary.dob, fallback.dob),
+      organization: primary.organization ?? fallback.organization,
     );
   }
 
@@ -728,112 +980,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildStorageSection(bool isDark, UserModel? user) {
-    final storageString = _formatStorageString(user);
-    final progress = _getStorageProgress(user);
-    final percent = (progress * 100).round();
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.dns_outlined,
-                    size: 16,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF94A3B8),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Storage',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? const Color(0xFFE2E8F0)
-                          : const Color(0xFF334155),
-                    ),
-                  ),
-                ],
-              ),
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        storageString,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (isDark
-                              ? const Color(0xFF3B82F6)
-                              : const Color(0xFF2563EB))
-                          .withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      '$percent%',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: isDark
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF2563EB),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-          const SizedBox(height: 9),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              backgroundColor: isDark
-                  ? const Color(0xFF334155)
-                  : const Color(0xFFE2E8F0),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                progress > 0.9 ? const Color(0xFFEF4444) : const Color(0xFF2563EB),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   void _confirmSignOut(AuthProvider? authProvider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

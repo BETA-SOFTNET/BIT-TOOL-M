@@ -140,8 +140,16 @@ void main() {
         // Ensure zero layout or RenderFlex overflow exceptions
         expect(tester.takeException(), isNull);
 
-        // Verify top nav bar elements render properly
+        // Verify top nav bar does not render 'Bit tool' on mobile home
+        expect(find.text('Bit tool'), findsNothing);
+
+        // Verify mobile left sidebar drawer shows 'Bit tool' branding at the top
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pumpAndSettle();
         expect(find.text('Bit tool'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.byType(Drawer))).pop();
+        await tester.pumpAndSettle();
 
         // Verify mobile mode does not render the wide desktop search box
         expect(find.byKey(const ValueKey('HeaderSearchField')), findsNothing);
@@ -212,7 +220,7 @@ void main() {
       expect(find.byKey(const ValueKey('HeaderSearchField')), findsOneWidget);
     });
 
-    testWidgets('Profile Menu Dialog fits within 320px narrow screen without overflow',
+    testWidgets('Mobile top bar omits profile avatar and Profile tab opens Settings without overflow at 320px',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(320, 600);
       tester.view.devicePixelRatio = 1.0;
@@ -224,15 +232,15 @@ void main() {
       await tester.pumpWidget(_createTestApp());
       await tester.pumpAndSettle();
 
-      // Tap on the compact profile avatar button in top navbar
-      final avatarFinder = find.byType(UserAvatar).first;
-      expect(avatarFinder, findsOneWidget);
-      await tester.tap(avatarFinder);
+      // Top-right profile avatar is hidden on mobile
+      expect(find.byType(UserAvatar), findsNothing);
+
+      // Tapping Profile in bottom nav opens Profile/Settings cleanly without overflow
+      await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Manage your Account'), findsOneWidget);
-      expect(find.text('Sign out of all accounts'), findsOneWidget);
+      expect(find.text('Settings'), findsWidgets);
     });
 
     testWidgets('Keyboard screen renders at 320px without overflow and all keys respond',
@@ -317,7 +325,7 @@ void main() {
 
     testWidgets('Tapping Manage your Account in top-right bar navigates to Manage Account screen and back button returns',
         (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(360, 700);
+      tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -327,8 +335,8 @@ void main() {
       await tester.pumpWidget(_createTestApp());
       await tester.pumpAndSettle();
 
-      // Starts on Calculator
-      expect(find.text('Bit tool'), findsOneWidget);
+      // Starts on desktop shell with Bit tool header
+      expect(find.text('Bit tool'), findsWidgets);
 
       // Tap on the top-right profile avatar
       final avatarFinder = find.byType(UserAvatar).first;
@@ -348,8 +356,8 @@ void main() {
       Navigator.of(tester.element(find.byType(ManageAccountScreen))).pop();
       await tester.pumpAndSettle();
 
-      // Returns to Calculator!
-      expect(find.text('Bit tool'), findsOneWidget);
+      // Returns to main shell!
+      expect(find.text('Bit tool'), findsWidgets);
     });
   });
 }

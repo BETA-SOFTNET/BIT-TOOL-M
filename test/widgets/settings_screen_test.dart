@@ -64,8 +64,7 @@ void main() {
       expect(find.text('RECOVERY EMAIL'), findsOneWidget);
       expect(find.text('DATE OF BIRTH'), findsOneWidget);
       expect(find.text('Not set'), findsNWidgets(3));
-      expect(find.text('Storage'), findsOneWidget);
-      expect(find.text('0.00 GB / 15.00 GB'), findsOneWidget);
+      expect(find.text('Storage'), findsNothing);
     });
 
     testWidgets('renders dynamic user details and avatar when authenticated', (
@@ -124,9 +123,8 @@ void main() {
       expect(find.text('DATE OF BIRTH'), findsOneWidget);
       expect(find.text('1992-08-14'), findsOneWidget);
 
-      // Dynamic storage bar
-      expect(find.text('Storage'), findsOneWidget);
-      expect(find.text('3.50 GB / 20.00 GB'), findsOneWidget);
+      // Storage section is removed from Settings
+      expect(find.text('Storage'), findsNothing);
     });
 
     testWidgets(

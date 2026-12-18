@@ -5,9 +5,24 @@ import 'widgets/currency_converter_widget.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/models/calculator_models.dart';
-import '../../core/widgets/neumorphic_widgets.dart';
+import 'widgets/bmi_calculator_dialog.dart';
 import 'widgets/cross_app_history_widget.dart';
+import 'widgets/date_calculator_view.dart';
+import 'widgets/programmer_calculator_pad.dart';
+import 'widgets/scientific_calculator_pad.dart';
+import 'widgets/unit_converter_view.dart';
 import 'models/cross_app_history_models.dart';
+
+enum CalculatorSubMode {
+  standard,
+  scientific,
+  programmer,
+  date,
+  bmi,
+  volume,
+  length,
+  weight,
+}
 
 class CalculatorScreen extends StatefulWidget {
   const CalculatorScreen({super.key});
@@ -18,13 +33,141 @@ class CalculatorScreen extends StatefulWidget {
 
 class _CalculatorScreenState extends State<CalculatorScreen> {
   final ScrollController _tapeScrollController = ScrollController();
+  final FocusNode _keyboardFocusNode = FocusNode(
+    debugLabel: 'CalculatorKeyboardFocus',
+  );
   bool _showHistoryList = false;
   int _mobileTab = 0; // 0: Calculator, 1: Cross-App History
+  CalculatorSubMode _subMode = CalculatorSubMode.standard;
+  String _subModeDisplay = '0';
+
+  String get _subModeShortLabel {
+    switch (_subMode) {
+      case CalculatorSubMode.standard:
+        return 'STD';
+      case CalculatorSubMode.scientific:
+        return 'SCI';
+      case CalculatorSubMode.programmer:
+        return 'PROG';
+      case CalculatorSubMode.date:
+        return 'DATE';
+      case CalculatorSubMode.bmi:
+        return 'BMI';
+      case CalculatorSubMode.volume:
+        return 'VOL';
+      case CalculatorSubMode.length:
+        return 'LEN';
+      case CalculatorSubMode.weight:
+        return 'MASS';
+    }
+  }
+
+  void _applyValueToStandard(CalculatorProvider calc, double value) {
+    setState(() {
+      _subMode = CalculatorSubMode.standard;
+      _subModeDisplay = '0';
+    });
+    calc.commitComputedValue(value);
+  }
 
   @override
   void dispose() {
     _tapeScrollController.dispose();
+    _keyboardFocusNode.dispose();
     super.dispose();
+  }
+
+  bool _isEditableTextFocused() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null || primary == _keyboardFocusNode) return false;
+    final ctx = primary.context;
+    if (ctx == null) return false;
+    if (ctx.widget is EditableText) return true;
+    return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event, CalculatorProvider calc) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_isEditableTextFocused()) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    final char = event.character;
+
+    if (key == LogicalKeyboardKey.backspace) {
+      calc.backspace();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      calc.clearAll();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      calc.calculate();
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.numpadAdd) {
+      calc.setOperator('+');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpadSubtract) {
+      calc.setOperator('-');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpadMultiply) {
+      calc.setOperator('×');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpadDivide) {
+      calc.setOperator('÷');
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.numpadDecimal) {
+      calc.enterDigit('.');
+      return KeyEventResult.handled;
+    }
+
+    if (char != null && char.length == 1) {
+      if (RegExp(r'[0-9]').hasMatch(char)) {
+        calc.enterDigit(char);
+        return KeyEventResult.handled;
+      }
+      if (char == '.') {
+        calc.enterDigit('.');
+        return KeyEventResult.handled;
+      }
+      if (char == '+') {
+        calc.setOperator('+');
+        return KeyEventResult.handled;
+      }
+      if (char == '-') {
+        calc.setOperator('-');
+        return KeyEventResult.handled;
+      }
+      if (char == '*' || char == 'x' || char == 'X') {
+        calc.setOperator('×');
+        return KeyEventResult.handled;
+      }
+      if (char == '/') {
+        calc.setOperator('÷');
+        return KeyEventResult.handled;
+      }
+      if (char == '=') {
+        calc.calculate();
+        return KeyEventResult.handled;
+      }
+      if (char == 'c' || char == 'C') {
+        calc.clearAll();
+        return KeyEventResult.handled;
+      }
+    }
+
+    return KeyEventResult.ignored;
   }
 
   void _loadCrossAppTape(CrossAppTape tape, CalculatorProvider calc) {
@@ -51,8 +194,19 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     final primaryColor = Theme.of(context).primaryColor;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    return Focus(
+      focusNode: _keyboardFocusNode,
+      autofocus: true,
+      onKeyEvent: (node, event) => _handleKeyEvent(event, calcProvider),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () {
+          if (!_isEditableTextFocused()) {
+            _keyboardFocusNode.requestFocus();
+          }
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
         final bool isDesktop = constraints.maxWidth >= 880;
 
         if (isDesktop) {
@@ -61,30 +215,37 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             children: [
               // ── Left: Cross-App History ──
               SizedBox(
-                width: 280,
+                width: 260,
                 child: CrossAppHistoryWidget(
                   onLoadTape: (tape) => _loadCrossAppTape(tape, calcProvider),
                 ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
 
               // ── Right: Split-Pane # BETA CALC Card ──
               Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: calcProvider.activeMode == CalcMode.currency ? 680 : 820,
-                    ),
-                    child: _buildCalculatorCard(
-                      context,
-                      calcProvider,
-                      isDark,
-                      primaryColor,
-                      onSurface,
-                      isDesktopSplit: true,
-                    ),
-                  ),
-                ),
+                child: calcProvider.activeMode == CalcMode.currency
+                    ? Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 860),
+                          child: _buildCalculatorCard(
+                            context,
+                            calcProvider,
+                            isDark,
+                            primaryColor,
+                            onSurface,
+                            isDesktopSplit: true,
+                          ),
+                        ),
+                      )
+                    : _buildCalculatorCard(
+                        context,
+                        calcProvider,
+                        isDark,
+                        primaryColor,
+                        onSurface,
+                        isDesktopSplit: true,
+                      ),
               ),
             ],
           );
@@ -187,6 +348,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           );
         }
       },
+    ),
+      ),
     );
   }
 
@@ -533,6 +696,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         vertical: 12.0,
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
             child: Row(
@@ -562,8 +726,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ],
             ),
           ),
-          const Spacer(),
-          if (calc.activeMode != CalcMode.currency) ...[
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (calc.activeMode != CalcMode.currency) ...[
             if (calc.isSavingTape || calc.isSavingCompare)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8.0),
@@ -658,6 +824,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             () => calc.clearAll(),
             iconColor: Colors.red.shade400,
           ),
+            ],
+          ),
         ],
       ),
     );
@@ -697,9 +865,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     Color primary,
     Color onSurface,
   ) {
-    return NeumorphicCard(
-      borderRadius: 14,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
       child: Row(
         children: [
           Text(
@@ -713,7 +887,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           ),
           const Spacer(),
           Text(
-            calc.currentInput == '0' ? '0' : calc.currentInput,
+            (_subMode == CalculatorSubMode.scientific ||
+                    _subMode == CalculatorSubMode.programmer)
+                ? _subModeDisplay
+                : (calc.currentInput == '0' ? '0' : calc.currentInput),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -746,9 +923,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: NeumorphicCard(
-            borderRadius: 16,
+          child: Container(
             padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE2E8F0),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -814,20 +999,25 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         ],
                       ),
                     ),
-                    NeumorphicButton(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      borderRadius: 8,
-                      color: Colors.teal.shade400,
-                      onPressed: () => calc.restoreHistorySection(section.id),
-                      child: const Text(
-                        'RESTORE',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                    Material(
+                      color: const Color(0xFF10B981),
+                      borderRadius: BorderRadius.circular(8),
+                      child: InkWell(
+                        onTap: () => calc.restoreHistorySection(section.id),
+                        borderRadius: BorderRadius.circular(8),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          child: Text(
+                            'RESTORE',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -1160,9 +1350,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     bool isDark,
     Color onSurface,
   ) {
-    return NeumorphicCard(
-      borderRadius: 14,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1271,10 +1467,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     Color activeColor,
     bool isDark,
   ) {
-    final isActive = calc.activeMode == mode;
+    final isActive =
+        _subMode == CalculatorSubMode.standard && calc.activeMode == mode;
     return Expanded(
       child: GestureDetector(
         onTap: () {
+          setState(() {
+            _subMode = CalculatorSubMode.standard;
+            _subModeDisplay = '0';
+          });
           calc.setMode(mode);
         },
         child: AnimatedContainer(
@@ -1357,6 +1558,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     bool isDark,
     Color primary,
   ) {
+    if (_subMode != CalculatorSubMode.standard) {
+      return const SizedBox.shrink();
+    }
     switch (calc.activeMode) {
       case CalcMode.gst:
         return _buildPresetRow(
@@ -1459,9 +1663,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     bool isDark,
     Color primary,
   ) {
-    return NeumorphicCard(
-      borderRadius: 16,
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2205,8 +2415,40 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     Color primary,
     Color onSurface,
   ) {
-    if (calc.showScientific) {
-      return _buildScientificPad(context, calc, isDark, primary, onSurface);
+    if (_subMode == CalculatorSubMode.scientific || calc.showScientific) {
+      return ScientificCalculatorPad(
+        onDisplayChanged: (val) => setState(() => _subModeDisplay = val),
+        onResultCommitted: (val) => calc.commitComputedValue(val),
+      );
+    }
+    if (_subMode == CalculatorSubMode.programmer) {
+      return ProgrammerCalculatorPad(
+        onDisplayChanged: (val) => setState(() => _subModeDisplay = val),
+        onResultCommitted: (val) => calc.commitComputedValue(val),
+      );
+    }
+    if (_subMode == CalculatorSubMode.date) {
+      return DateCalculatorView(
+        onUseDaysInStandard: (days) => _applyValueToStandard(calc, days),
+      );
+    }
+    if (_subMode == CalculatorSubMode.bmi) {
+      return BmiCalculatorView(
+        onUseBmiInCalc: (bmi) => _applyValueToStandard(calc, bmi),
+      );
+    }
+    if (_subMode == CalculatorSubMode.volume ||
+        _subMode == CalculatorSubMode.length ||
+        _subMode == CalculatorSubMode.weight) {
+      final kind = _subMode == CalculatorSubMode.volume
+          ? ConverterKind.volume
+          : (_subMode == CalculatorSubMode.length
+                ? ConverterKind.length
+                : ConverterKind.weight);
+      return UnitConverterView(
+        kind: kind,
+        onUseInStandard: (val) => _applyValueToStandard(calc, val),
+      );
     }
 
     return Column(
@@ -2382,7 +2624,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                         calc,
                         label: 'SCI',
                         textColor: primary,
-                        onTap: () => calc.toggleScientific(),
+                        onTap: () {
+                          setState(() {
+                            _subMode = CalculatorSubMode.scientific;
+                            _subModeDisplay = '0';
+                          });
+                        },
                         flex: 1,
                         onSurface: onSurface,
                       ),
@@ -2412,326 +2659,18 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             Expanded(
               flex: 1,
               child: SizedBox(
-                height: 94,
-                child: NeumorphicButton(
-                  padding: EdgeInsets.zero,
-                  borderRadius: 12,
-                  color: const Color(0xFF16A34A),
-                  onPressed: () => calc.calculate(),
-                  child: const Icon(
-                    Icons.drag_handle,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // SCIENTIFIC PAD — shown when SCI is toggled
-  // ═══════════════════════════════════════════════════════════
-  Widget _buildScientificPad(
-    BuildContext context,
-    CalculatorProvider calc,
-    bool isDark,
-    Color primary,
-    Color onSurface,
-  ) {
-    return Column(
-      children: [
-        // Scientific functions row 1
-        Row(
-          children: [
-            _padButton(
-              context,
-              calc,
-              label: 'sin',
-              textColor: primary,
-              onTap: () => calc.append('sin'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: 'cos',
-              textColor: primary,
-              onTap: () => calc.append('cos'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: 'tan',
-              textColor: primary,
-              onTap: () => calc.append('tan'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: 'log',
-              textColor: primary,
-              onTap: () => calc.append('log'),
-              onSurface: onSurface,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // Scientific functions row 2
-        Row(
-          children: [
-            _padButton(
-              context,
-              calc,
-              label: 'ln',
-              textColor: primary,
-              onTap: () => calc.append('ln'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '^',
-              textColor: primary,
-              onTap: () => calc.append('^'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: 'π',
-              textColor: primary,
-              onTap: () => calc.append('π'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '( )',
-              textColor: primary,
-              onTap: () {
-                // Auto-determine open/close paren
-                final openCount = calc.currentInput.split('(').length - 1;
-                final closeCount = calc.currentInput.split(')').length - 1;
-                calc.append(openCount > closeCount ? ')' : '(');
-              },
-              onSurface: onSurface,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // Row: ↺  ⌫  /  ×
-        Row(
-          children: [
-            _padButton(
-              context,
-              calc,
-              label: '↺',
-              textColor: const Color(0xFFEA580C),
-              onTap: () => calc.clearAll(),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              icon: Icons.backspace_outlined,
-              textColor: Colors.grey.shade600,
-              onTap: () => calc.backspace(),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '/',
-              textColor: primary,
-              onTap: () => calc.setOperator('÷'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '×',
-              textColor: Colors.red,
-              onTap: () => calc.setOperator('×'),
-              onSurface: onSurface,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // 7 8 9 -
-        Row(
-          children: [
-            _padButton(
-              context,
-              calc,
-              label: '7',
-              onTap: () => calc.enterDigit('7'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '8',
-              onTap: () => calc.enterDigit('8'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '9',
-              onTap: () => calc.enterDigit('9'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '-',
-              textColor: const Color(0xFF059669),
-              bgColor: isDark
-                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
-                  : const Color(0xFFECFDF5),
-              onTap: () => calc.setOperator('-'),
-              onSurface: onSurface,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // 4 5 6 +
-        Row(
-          children: [
-            _padButton(
-              context,
-              calc,
-              label: '4',
-              onTap: () => calc.enterDigit('4'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '5',
-              onTap: () => calc.enterDigit('5'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '6',
-              onTap: () => calc.enterDigit('6'),
-              onSurface: onSurface,
-            ),
-            _padButton(
-              context,
-              calc,
-              label: '+',
-              textColor: const Color(0xFF059669),
-              bgColor: isDark
-                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
-                  : const Color(0xFFECFDF5),
-              onTap: () => calc.setOperator('+'),
-              onSurface: onSurface,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        // [1][2][3][ = ]  /  [SCI][0][.][ = ]
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _padButton(
-                        context,
-                        calc,
-                        label: '1',
-                        onTap: () => calc.enterDigit('1'),
-                        flex: 1,
-                        onSurface: onSurface,
-                      ),
-                      _padButton(
-                        context,
-                        calc,
-                        label: '2',
-                        onTap: () => calc.enterDigit('2'),
-                        flex: 1,
-                        onSurface: onSurface,
-                      ),
-                      _padButton(
-                        context,
-                        calc,
-                        label: '3',
-                        onTap: () => calc.enterDigit('3'),
-                        flex: 1,
-                        onSurface: onSurface,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _padButton(
-                        context,
-                        calc,
-                        label: 'SCI',
-                        textColor: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF475569),
-                        bgColor: isDark
-                            ? const Color(0xFF334155)
-                            : const Color(0xFFF1F5F9),
-                        onTap: () => calc.toggleScientific(),
-                        flex: 1,
-                        onSurface: onSurface,
-                      ),
-                      _padButton(
-                        context,
-                        calc,
-                        label: '0',
-                        onTap: () => calc.enterDigit('0'),
-                        flex: 1,
-                        onSurface: onSurface,
-                      ),
-                      _padButton(
-                        context,
-                        calc,
-                        label: '.',
-                        onTap: () => calc.enterDigit('.'),
-                        flex: 1,
-                        onSurface: onSurface,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: SizedBox(
-                  height: 104,
-                  child: Material(
-                    color: const Color(0xFF10B981),
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      onTap: () => calc.calculate(),
-                      borderRadius: BorderRadius.circular(10),
-                      child: const Center(
-                        child: Icon(
-                          Icons.drag_handle,
-                          color: Colors.white,
-                          size: 24,
-                        ),
+                height: 118,
+                child: Material(
+                  color: const Color(0xFF10B981),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    onTap: () => calc.calculate(),
+                    borderRadius: BorderRadius.circular(12),
+                    child: const Center(
+                      child: Icon(
+                        Icons.drag_handle,
+                        color: Colors.white,
+                        size: 26,
                       ),
                     ),
                   ),
@@ -2778,15 +2717,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           child: InkWell(
             onTap: onTap,
             child: Container(
-              height: 48,
+              height: 56,
               alignment: Alignment.center,
               child: icon != null
-                  ? Icon(icon, color: textColor ?? onSurface, size: 17)
+                  ? Icon(icon, color: textColor ?? onSurface, size: 20)
                   : Text(
                       label ?? '',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: textColor ?? onSurface,
                       ),
@@ -2849,29 +2788,265 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
               const SizedBox(width: 8),
               if (isUsd)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '₹${_formatDisplay(calc.runningTotal)}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.5),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '₹${_formatDisplay(calc.runningTotal)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.5),
+                      ),
                     ),
                   ),
                 ),
-              if (!isUsd && calc.runningTotal != 0)
-                Text(
-                  'Base Value',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.4),
-                  ),
-                ),
+              _buildModeSelectorButton(context, calc, isDark),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildModeSelectorButton(
+    BuildContext context,
+    CalculatorProvider calc,
+    bool isDark,
+  ) {
+    const amber = Color(0xFFF59E0B);
+    return PopupMenuButton<String>(
+      offset: const Offset(0, -340),
+      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        if (calc.activeMode != CalcMode.gst) {
+          calc.setMode(CalcMode.gst);
+        }
+        setState(() {
+          _subModeDisplay = '0';
+          switch (value) {
+            case 'standard':
+              _subMode = CalculatorSubMode.standard;
+              break;
+            case 'scientific':
+              _subMode = CalculatorSubMode.scientific;
+              break;
+            case 'programmer':
+              _subMode = CalculatorSubMode.programmer;
+              break;
+            case 'date':
+              _subMode = CalculatorSubMode.date;
+              break;
+            case 'bmi':
+              _subMode = CalculatorSubMode.bmi;
+              break;
+            case 'volume':
+              _subMode = CalculatorSubMode.volume;
+              break;
+            case 'length':
+              _subMode = CalculatorSubMode.length;
+              break;
+            case 'weight':
+              _subMode = CalculatorSubMode.weight;
+              break;
+          }
+        });
+      },
+      itemBuilder: (ctx) => [
+        const PopupMenuItem<String>(
+          enabled: false,
+          height: 28,
+          child: Text(
+            'CALCULATOR',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ),
+        _modeMenuItem(
+          'standard',
+          Icons.calculate_outlined,
+          'Standard',
+          _subMode == CalculatorSubMode.standard,
+          isDark,
+        ),
+        _modeMenuItem(
+          'scientific',
+          Icons.science_outlined,
+          'Scientific',
+          _subMode == CalculatorSubMode.scientific,
+          isDark,
+        ),
+        _modeMenuItem(
+          'programmer',
+          Icons.code_rounded,
+          'Programmer',
+          _subMode == CalculatorSubMode.programmer,
+          isDark,
+        ),
+        _modeMenuItem(
+          'date',
+          Icons.calendar_today_outlined,
+          'Date calculation',
+          _subMode == CalculatorSubMode.date,
+          isDark,
+        ),
+        PopupMenuItem<String>(
+          value: 'bmi',
+          child: Row(
+            children: [
+              const Icon(
+                Icons.monitor_heart_outlined,
+                size: 18,
+                color: Color(0xFF10B981),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'BMI Calculator',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Health',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF059669),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          enabled: false,
+          height: 28,
+          child: Text(
+            'CONVERTER',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ),
+        _modeMenuItem(
+          'volume',
+          Icons.view_in_ar_outlined,
+          'Volume',
+          _subMode == CalculatorSubMode.volume,
+          isDark,
+        ),
+        _modeMenuItem(
+          'length',
+          Icons.straighten_rounded,
+          'Length',
+          _subMode == CalculatorSubMode.length,
+          isDark,
+        ),
+        _modeMenuItem(
+          'weight',
+          Icons.scale_outlined,
+          'Weight and mass',
+          _subMode == CalculatorSubMode.weight,
+          isDark,
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: amber.withValues(alpha: 0.6)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.calculate_outlined, size: 15, color: amber),
+            const SizedBox(width: 6),
+            Text(
+              _subModeShortLabel,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: amber,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              _subMode == CalculatorSubMode.standard
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: amber,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _modeMenuItem(
+    String value,
+    IconData icon,
+    String label,
+    bool selected,
+    bool isDark,
+  ) {
+    const purple = Color(0xFF7C3AED);
+    return PopupMenuItem<String>(
+      value: value,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? purple.withValues(alpha: isDark ? 0.2 : 0.08)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: selected
+                  ? purple
+                  : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF475569)),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? purple
+                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

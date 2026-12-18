@@ -27,6 +27,7 @@ class CalculatorProvider extends ChangeNotifier {
   // --- Workspace: Tape state ---
   final List<TapeEntry> _tapeEntries = [];
   String _currentInput = '0';
+  bool _hasTypedInput = false;
   String _pendingOperator = '+'; // default operator for next entry
   double _runningTotal = 0.0;
   bool _hasBase = false;
@@ -675,10 +676,20 @@ class CalculatorProvider extends ChangeNotifier {
   // ==========================================
 
   void enterDigit(String char) {
+    if (_currentInput == 'Error') {
+      _currentInput = '0';
+    }
     if (char == '.') {
-      if (_currentInput.contains('.')) return;
+      // Allow decimal point in the last number segment of an expression
+      final lastSep = _currentInput.lastIndexOf(RegExp(r'[+\-*/×÷^(]'));
+      final currentSegment = lastSep >= 0
+          ? _currentInput.substring(lastSep + 1)
+          : _currentInput;
+      if (currentSegment.contains('.')) return;
       if (_currentInput.isEmpty || _currentInput == '0') {
         _currentInput = '0.';
+      } else if (lastSep == _currentInput.length - 1) {
+        _currentInput += '0.';
       } else {
         _currentInput += '.';
       }
@@ -686,16 +697,43 @@ class CalculatorProvider extends ChangeNotifier {
       if (_currentInput == '0') {
         _currentInput = char;
       } else {
-        if (_currentInput.replaceAll('.', '').length >= 12) return;
+        if (!_isExpression(_currentInput) &&
+            _currentInput.replaceAll('.', '').length >= 15) {
+          return;
+        }
         _currentInput += char;
       }
     }
+    _hasTypedInput = true;
     _display = _currentInput;
     notifyListeners();
   }
 
+  bool _isExpression(String input) {
+    return input.contains('sin') ||
+        input.contains('cos') ||
+        input.contains('tan') ||
+        input.contains('log') ||
+        input.contains('ln') ||
+        input.contains('^') ||
+        input.contains('(') ||
+        input.contains(')') ||
+        input.contains('π');
+  }
+
   void setOperator(String op) {
-    if (_currentInput != '0' && _currentInput.isNotEmpty) {
+    final openParens = '('.allMatches(_currentInput).length;
+    final closeParens = ')'.allMatches(_currentInput).length;
+    if (openParens > closeParens) {
+      final mathOp = op == '×' ? '*' : (op == '÷' ? '/' : op);
+      _currentInput += mathOp;
+      _hasTypedInput = true;
+      _display = _currentInput;
+      notifyListeners();
+      return;
+    }
+
+    if (_hasTypedInput && _currentInput.isNotEmpty && _currentInput != 'Error') {
       commitEntry();
     }
     _pendingOperator = op;
@@ -703,7 +741,25 @@ class CalculatorProvider extends ChangeNotifier {
   }
 
   void commitEntry() {
-    final value = double.tryParse(_currentInput);
+    if (_currentInput == 'Error') {
+      _currentInput = '0';
+      _hasTypedInput = false;
+      _display = '0';
+      notifyListeners();
+      return;
+    }
+
+    double? value = double.tryParse(_currentInput);
+    if (value == null && _isExpression(_currentInput)) {
+      value = _evaluateToDouble(_currentInput);
+      if (value == null) {
+        _currentInput = 'Error';
+        _hasTypedInput = false;
+        _display = 'Error';
+        notifyListeners();
+        return;
+      }
+    }
     if (value == null) return;
 
     if (!_hasBase) {
@@ -733,10 +789,16 @@ class CalculatorProvider extends ChangeNotifier {
         newTotal = _runningTotal + value;
       } else if (_pendingOperator == '-') {
         newTotal = _runningTotal - value;
-      } else if (_pendingOperator == '×' || _pendingOperator == 'x') {
+      } else if (_pendingOperator == '×' || _pendingOperator == 'x' || _pendingOperator == '*') {
         newTotal = _runningTotal * value;
       } else if (_pendingOperator == '÷' || _pendingOperator == '/') {
-        if (value == 0) return;
+        if (value == 0) {
+          _currentInput = '0';
+          _hasTypedInput = false;
+          _display = '0';
+          notifyListeners();
+          return;
+        }
         newTotal = _runningTotal / value;
       }
       _runningTotal = newTotal;
@@ -762,10 +824,11 @@ class CalculatorProvider extends ChangeNotifier {
 
     _history.insert(
       0,
-      '$_pendingOperator $_currentInput = ${_formatNumber(_runningTotal)}',
+      '$_pendingOperator ${_formatNumber(value)} = ${_formatNumber(_runningTotal)}',
     );
 
     _currentInput = '0';
+    _hasTypedInput = false;
     _pendingOperator = '+';
     _display = '0';
     _equation = '';
@@ -792,6 +855,7 @@ class CalculatorProvider extends ChangeNotifier {
     );
     _setBaseValue = '0';
     _currentInput = '0';
+    _hasTypedInput = false;
     _pendingOperator = '+';
     notifyListeners();
   }
@@ -806,6 +870,7 @@ class CalculatorProvider extends ChangeNotifier {
 
     _tapeEntries.clear();
     _currentInput = '0';
+    _hasTypedInput = false;
     _pendingOperator = '+';
     _runningTotal = 0.0;
     _hasBase = false;
@@ -819,16 +884,36 @@ class CalculatorProvider extends ChangeNotifier {
 
   void clear() {
     _currentInput = '0';
+    _hasTypedInput = false;
     _display = '0';
     _equation = '';
     notifyListeners();
   }
 
   void backspace() {
-    if (_currentInput.length <= 1 || _currentInput == '0') {
+    if (_currentInput == 'Error' || _currentInput.length <= 1 || _currentInput == '0') {
       _currentInput = '0';
+      _hasTypedInput = false;
     } else {
-      _currentInput = _currentInput.substring(0, _currentInput.length - 1);
+      const funcTokens = ['sin(', 'cos(', 'tan(', 'log(', 'ln('];
+      bool removedToken = false;
+      for (final token in funcTokens) {
+        if (_currentInput.endsWith(token)) {
+          _currentInput = _currentInput.substring(
+            0,
+            _currentInput.length - token.length,
+          );
+          removedToken = true;
+          break;
+        }
+      }
+      if (!removedToken) {
+        _currentInput = _currentInput.substring(0, _currentInput.length - 1);
+      }
+      if (_currentInput.isEmpty || _currentInput == '-') {
+        _currentInput = '0';
+        _hasTypedInput = false;
+      }
     }
     _display = _currentInput;
     notifyListeners();
@@ -1031,9 +1116,20 @@ class CalculatorProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Commits a computed numeric value from Scientific/Programmer/Date/BMI/Converter modes
+  /// directly into the running tape and total.
+  void commitComputedValue(double value) {
+    if (value.isNaN || value.isInfinite) return;
+    _currentInput = _formatNumber(value);
+    _hasTypedInput = true;
+    _display = _currentInput;
+    commitEntry();
+  }
+
   void append(String char) {
     if (_currentInput == 'Error') {
       _currentInput = '0';
+      _hasTypedInput = false;
     }
 
     if (['sin', 'cos', 'tan', 'log', 'ln'].contains(char)) {
@@ -1044,51 +1140,47 @@ class CalculatorProvider extends ChangeNotifier {
       }
     } else if (char == 'π') {
       if (_currentInput == '0') {
-        _currentInput = '3.1415926535';
+        _currentInput = 'π';
       } else {
-        _currentInput += '3.1415926535';
+        _currentInput += 'π';
       }
     } else if (char == 'e') {
       if (_currentInput == '0') {
-        _currentInput = '2.7182818284';
+        _currentInput = 'e';
       } else {
-        _currentInput += '2.7182818284';
+        _currentInput += 'e';
       }
     } else if (char == '^' || char == '(' || char == ')') {
-      if (_currentInput == '0' && char != '(') return;
-      _currentInput += char;
+      if (_currentInput == '0' && char == '(') {
+        _currentInput = '(';
+      } else if (_currentInput == '0' && char != '(') {
+        return;
+      } else {
+        _currentInput += char;
+      }
     } else {
       enterDigit(char);
       return;
     }
+    _hasTypedInput = true;
     _display = _currentInput;
     notifyListeners();
   }
 
   void calculate() {
-    if (_currentInput.contains('sin') ||
-        _currentInput.contains('cos') ||
-        _currentInput.contains('tan') ||
-        _currentInput.contains('log') ||
-        _currentInput.contains('ln') ||
-        _currentInput.contains('^') ||
-        _currentInput.contains('(')) {
-      try {
-        final result = _evaluate(_currentInput);
-        if (result != 'Error') {
-          _currentInput = result;
-          _display = result;
-          saveCurrentToHistory();
-        } else {
-          _currentInput = 'Error';
-          _display = 'Error';
-        }
-      } catch (e) {
+    if (_isExpression(_currentInput)) {
+      final res = _evaluateToDouble(_currentInput);
+      if (res != null) {
+        _currentInput = _formatNumber(res);
+        _hasTypedInput = true;
+        commitEntry();
+      } else {
         _currentInput = 'Error';
+        _hasTypedInput = false;
         _display = 'Error';
+        notifyListeners();
       }
-      notifyListeners();
-    } else {
+    } else if (_hasTypedInput || !_hasBase) {
       commitEntry();
     }
   }
@@ -1182,83 +1274,28 @@ class CalculatorProvider extends ChangeNotifier {
   }
 
   // --- Helper Math Parser ---
-  String _evaluate(String expr) {
+  double? _evaluateToDouble(String expr) {
     try {
-      String clean = expr;
-      clean = clean.replaceAll('×', '*').replaceAll('÷', '/');
-
-      RegExp funcRegex = RegExp(r'(sin|cos|tan|log|ln)\(([^()]+)\)');
-      while (funcRegex.hasMatch(clean)) {
-        clean = clean.replaceAllMapped(funcRegex, (match) {
-          String func = match.group(1)!;
-          double val = double.parse(match.group(2)!);
-          double res = 0;
-          if (func == 'sin') res = sin(val * pi / 180.0);
-          if (func == 'cos') res = cos(val * pi / 180.0);
-          if (func == 'tan') res = tan(val * pi / 180.0);
-          if (func == 'log') res = log(val) / ln10;
-          if (func == 'ln') res = log(val);
-          return res.toString();
-        });
-      }
-
-      RegExp powerRegex = RegExp(r'(\d+(\.\d+)?)\^(\d+(\.\d+)?)');
-      while (powerRegex.hasMatch(clean)) {
-        clean = clean.replaceAllMapped(powerRegex, (match) {
-          double base = double.parse(match.group(1)!);
-          double exp = double.parse(match.group(3)!);
-          return pow(base, exp).toString();
-        });
-      }
-
-      List<String> tokens = [];
-      String current = '';
-      for (int i = 0; i < clean.length; i++) {
-        String c = clean[i];
-        if (['+', '-', '*', '/'].contains(c)) {
-          if (current.isNotEmpty) {
-            tokens.add(current);
-            current = '';
-          }
-          tokens.add(c);
-        } else {
-          current += c;
-        }
-      }
-      if (current.isNotEmpty) tokens.add(current);
-
-      for (int i = 0; i < tokens.length; i++) {
-        if (tokens[i] == '*' || tokens[i] == '/') {
-          double a = double.parse(tokens[i - 1]);
-          double b = double.parse(tokens[i + 1]);
-          double r = tokens[i] == '*' ? a * b : a / b;
-          tokens[i - 1] = r.toString();
-          tokens.removeAt(i);
-          tokens.removeAt(i);
-          i--;
-        }
-      }
-
-      double result = double.parse(tokens[0]);
-      for (int i = 1; i < tokens.length; i += 2) {
-        String op = tokens[i];
-        double b = double.parse(tokens[i + 1]);
-        if (op == '+') result += b;
-        if (op == '-') result -= b;
-      }
-
-      return _formatNumber(result);
-    } catch (e) {
-      return 'Error';
+      final parser = _CalcExpressionParser(
+        expr.replaceAll('×', '*').replaceAll('÷', '/').replaceAll(' ', ''),
+      );
+      final value = parser.parse();
+      if (value.isNaN || value.isInfinite) return null;
+      return value.abs() < 1e-12 ? 0.0 : value;
+    } catch (_) {
+      return null;
     }
   }
 
   String _formatNumber(double val) {
     if (val.isNaN || val.isInfinite) return 'Error';
-    if (val % 1 == 0) {
-      return val.toInt().toString();
+    final normalized = val.abs() < 1e-12 ? 0.0 : val;
+    if ((normalized - normalized.roundToDouble()).abs() < 1e-9 &&
+        normalized.abs() < 1e15) {
+      return normalized.round().toString();
     }
-    return val.toStringAsFixed(2);
+    final fixed = normalized.toStringAsFixed(6);
+    return fixed.replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   String _resolveErrorMessage(Object error) {
@@ -1266,5 +1303,166 @@ class CalculatorProvider extends ChangeNotifier {
       return error.message;
     }
     return error.toString();
+  }
+}
+
+class _CalcExpressionParser {
+  final String _input;
+  int _pos = 0;
+
+  _CalcExpressionParser(this._input);
+
+  double parse() {
+    if (_input.isEmpty) throw const FormatException('Empty expression');
+    final result = _parseExpr();
+    if (_pos < _input.length) {
+      throw FormatException('Unexpected token at $_pos');
+    }
+    return result;
+  }
+
+  double _parseExpr() {
+    double left = _parseTerm();
+    while (_pos < _input.length) {
+      final ch = _input[_pos];
+      if (ch == '+') {
+        _pos++;
+        left += _parseTerm();
+      } else if (ch == '-') {
+        _pos++;
+        left -= _parseTerm();
+      } else {
+        break;
+      }
+    }
+    return left;
+  }
+
+  double _parseTerm() {
+    double left = _parseFactor();
+    while (_pos < _input.length) {
+      final ch = _input[_pos];
+      if (ch == '*') {
+        _pos++;
+        left *= _parseFactor();
+      } else if (ch == '/') {
+        _pos++;
+        final right = _parseFactor();
+        if (right == 0) throw const FormatException('Division by zero');
+        left /= right;
+      } else if (_startsImplicitMultiply()) {
+        left *= _parseFactor();
+      } else {
+        break;
+      }
+    }
+    return left;
+  }
+
+  bool _startsImplicitMultiply() {
+    if (_pos >= _input.length) return false;
+    final ch = _input[_pos];
+    return ch == '(' || ch == 'π' || RegExp(r'[a-zA-Z]').hasMatch(ch);
+  }
+
+  double _parseFactor() {
+    if (_pos < _input.length) {
+      if (_input[_pos] == '+') {
+        _pos++;
+        return _parseFactor();
+      }
+      if (_input[_pos] == '-') {
+        _pos++;
+        return -_parseFactor();
+      }
+    }
+    return _parsePower();
+  }
+
+  double _parsePower() {
+    final base = _parsePrimary();
+    if (_pos < _input.length && _input[_pos] == '^') {
+      _pos++;
+      final exp = _parseFactor();
+      return pow(base, exp).toDouble();
+    }
+    return base;
+  }
+
+  double _parsePrimary() {
+    if (_pos >= _input.length) throw const FormatException('Unexpected end');
+
+    if (_input[_pos] == '(') {
+      _pos++;
+      final val = _parseExpr();
+      if (_pos < _input.length && _input[_pos] == ')') {
+        _pos++;
+      }
+      return val;
+    }
+
+    if (_input[_pos] == 'π') {
+      _pos++;
+      return pi;
+    }
+
+    if (RegExp(r'[a-zA-Z]').hasMatch(_input[_pos])) {
+      final start = _pos;
+      while (_pos < _input.length &&
+          RegExp(r'[a-zA-Z]').hasMatch(_input[_pos])) {
+        _pos++;
+      }
+      final name = _input.substring(start, _pos);
+      if (name == 'e') return e;
+
+      if (_pos < _input.length && _input[_pos] == '(') {
+        _pos++;
+        final arg = _parseExpr();
+        if (_pos < _input.length && _input[_pos] == ')') {
+          _pos++;
+        }
+        switch (name) {
+          case 'sin':
+            return sin(arg * pi / 180.0);
+          case 'cos':
+            return cos(arg * pi / 180.0);
+          case 'tan':
+            return tan(arg * pi / 180.0);
+          case 'log':
+            if (arg <= 0) throw const FormatException('Invalid log domain');
+            return log(arg) / ln10;
+          case 'ln':
+            if (arg <= 0) throw const FormatException('Invalid ln domain');
+            return log(arg);
+          default:
+            throw FormatException('Unknown function: $name');
+        }
+      }
+      throw FormatException('Expected ( after $name');
+    }
+
+    final start = _pos;
+    bool hasDot = false;
+    while (_pos < _input.length) {
+      final ch = _input[_pos];
+      if (ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57) {
+        _pos++;
+      } else if (ch == '.' && !hasDot) {
+        hasDot = true;
+        _pos++;
+      } else if ((ch == 'e' || ch == 'E') && _pos > start) {
+        _pos++;
+        if (_pos < _input.length &&
+            (_input[_pos] == '+' || _input[_pos] == '-')) {
+          _pos++;
+        }
+      } else {
+        break;
+      }
+    }
+    if (_pos == start) {
+      throw FormatException('Expected number at $_pos');
+    }
+    return double.parse(_input.substring(start, _pos));
   }
 }

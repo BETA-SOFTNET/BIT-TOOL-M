@@ -81,8 +81,25 @@ class SupportApiService {
       ApiConfig.supportFaqsUri,
       token: (token != null && token.trim().isNotEmpty) ? token : null,
     );
-    final items = _extractList(raw, const ['faqs', 'articles', 'data', 'items']);
-    return items.map(SupportFaq.fromJson).toList();
+    final entries = _extractList(raw, const ['faqs', 'articles', 'data', 'items']);
+    final List<SupportFaq> result = [];
+    for (final entry in entries) {
+      final nested = entry['items'];
+      if (nested is List) {
+        final groupCategory = entry['category']?.toString() ?? '';
+        for (final child in nested.whereType<Map>()) {
+          final map = Map<String, dynamic>.from(child);
+          if ((map['category']?.toString().trim() ?? '').isEmpty &&
+              groupCategory.isNotEmpty) {
+            map['category'] = groupCategory;
+          }
+          result.add(SupportFaq.fromJson(map));
+        }
+      } else {
+        result.add(SupportFaq.fromJson(entry));
+      }
+    }
+    return result;
   }
 
   Future<List<SupportTicket>> getTickets() async {

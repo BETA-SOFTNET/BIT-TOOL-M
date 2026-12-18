@@ -2040,39 +2040,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     ),
                   ),
                 ],
-              )
-            else
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Image.asset(
-                      'assets/bit_tool_logo.png',
-                      height: 24,
-                      width: 24,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.token_rounded,
-                        color: Color(0xFF2563EB),
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Bit tool',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
           ],
 
@@ -2236,64 +2203,17 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             },
           ),
 
-          SizedBox(width: isWide ? 8 : 4),
+          if (isWide) ...[
+            const SizedBox(width: 8),
 
-          // User Profile Pill
-          Builder(
-            builder: (context) {
-              final authProvider = _getAuthProvider(listen: true);
-              final user = authProvider?.user;
-              final isLoading = authProvider?.isLoading ?? false;
+            // User Profile Pill (desktop/wide only; mobile uses bottom Profile tab)
+            Builder(
+              builder: (context) {
+                final authProvider = _getAuthProvider(listen: true);
+                final user = authProvider?.user;
+                final isLoading = authProvider?.isLoading ?? false;
 
-              if (!isWide) {
-                return Tooltip(
-                  message: 'Manage Account',
-                  child: InkWell(
-                    onTap: () {
-                      _showProfileMenu();
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: _currentIndex == 5
-                            ? (isDark
-                                ? const Color(0xFF2563EB).withValues(alpha: 0.25)
-                                : const Color(0xFFEFF6FF))
-                            : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _currentIndex == 5
-                              ? (isDark
-                                  ? const Color(0xFF60A5FA)
-                                  : const Color(0xFF2563EB))
-                              : (isDark
-                                  ? const Color(0xFF334155)
-                                  : const Color(0xFFE2E8F0)),
-                          width: _currentIndex == 5 ? 1.5 : 1,
-                        ),
-                      ),
-                      child: isLoading
-                          ? SizedBox(
-                              width: 26,
-                              height: 26,
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: isDark
-                                      ? const Color(0xFF60A5FA)
-                                      : const Color(0xFF2563EB),
-                                ),
-                              ),
-                            )
-                          : UserAvatar(user: user, radius: 13, fontSize: 10),
-                    ),
-                  ),
-                );
-              }
-
-              return InkWell(
+                return InkWell(
                 onTap: () {
                   if (user == null && !isLoading) {
                     Navigator.push(
@@ -2380,6 +2300,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               );
             },
           ),
+          ],
         ],
       ),
     );
@@ -2403,7 +2324,49 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       ),
       child: Column(
         children: [
-          const SizedBox(height: 12),
+          if (inDrawer) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+              child: Row(
+                children: [
+                  Image.asset(
+                    'assets/bit_tool_logo.png',
+                    height: 28,
+                    width: 28,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.token_rounded,
+                      color: Color(0xFF2563EB),
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Bit tool',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: isDark
+                  ? const Color(0xFF1E293B)
+                  : const Color(0xFFE2E8F0),
+            ),
+            const SizedBox(height: 8),
+          ] else
+            const SizedBox(height: 12),
 
           // Main Navigation Items
           Expanded(

@@ -367,10 +367,55 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
               ),
             )
           else
-            ListView.separated(
+            _buildGroupedFaqList(isDark, filtered),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGroupedFaqList(bool isDark, List<SupportFaq> faqs) {
+    final Map<String, List<SupportFaq>> grouped = {};
+    for (final faq in faqs) {
+      final cat = faq.category.trim();
+      grouped.putIfAbsent(cat, () => []).add(faq);
+    }
+
+    final categories = grouped.keys.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int cIdx = 0; cIdx < categories.length; cIdx++) ...[
+          if (categories[cIdx].isNotEmpty) ...[
+            if (cIdx > 0) const SizedBox(height: 18),
+            Text(
+              categories[cIdx].toUpperCase(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Container(
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFFFAFAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF1E293B)
+                    : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: filtered.length,
+              itemCount: grouped[categories[cIdx]]!.length,
               separatorBuilder: (_, __) => Divider(
                 height: 1,
                 color: isDark
@@ -378,13 +423,14 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     : const Color(0xFFE2E8F0),
               ),
               itemBuilder: (context, idx) {
-                final faq = filtered[idx];
+                final faq = grouped[categories[cIdx]]![idx];
                 return Theme(
-                  data: Theme.of(context)
-                      .copyWith(dividerColor: Colors.transparent),
+                  data: Theme.of(context).copyWith(
+                    dividerColor: Colors.transparent,
+                  ),
                   child: ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(bottom: 12),
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                    childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                     title: Text(
                       faq.question,
                       style: TextStyle(
@@ -412,8 +458,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 );
               },
             ),
+          ),
         ],
-      ),
+      ],
     );
   }
 
