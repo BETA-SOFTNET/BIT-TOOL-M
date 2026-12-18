@@ -25,7 +25,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _fallbackDarkMode = false;
-  bool _isRefreshing = false;
   UserModel? _apiUser;
 
   @override
@@ -373,130 +372,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card Header
-          Row(
-            children: [
-              // App / Profile Icon Badge
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(12),
-                  border: isDark
-                      ? Border.all(color: const Color(0xFF334155))
-                      : null,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(6),
-                child: Image.asset(
-                  'assets/bit_tool_logo.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(
-                    Icons.apps_rounded,
-                    color: Colors.white,
-                    size: 22,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Profile',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
-                        ),
-                        if (user != null && user.isPrimary) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: const Text(
-                              'Primary',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF10B981),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      user != null
-                          ? 'Active account and personal credentials'
-                          : 'Your personal information',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (user != null)
-                IconButton(
-                  tooltip: 'Refresh Profile',
-                  onPressed: (_isRefreshing || isLoading)
-                      ? null
-                      : () async {
-                          setState(() => _isRefreshing = true);
-                          try {
-                            await authProvider?.fetchCurrentUser(isRetry: true);
-                            await _loadAccountDetails(forceRefresh: true);
-                          } finally {
-                            if (mounted) setState(() => _isRefreshing = false);
-                          }
-                        },
-                  icon: (_isRefreshing || isLoading)
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          Icons.refresh_rounded,
-                          size: 20,
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B),
-                        ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
           // User Identity Card / Guest Banner
           if (user != null)
             _buildAuthenticatedIdentity(isDark, user, authProvider)

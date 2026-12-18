@@ -47,9 +47,9 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Manage your preferences and account'), findsOneWidget);
 
-      // Verify Profile card in guest state
-      expect(find.text('Profile'), findsOneWidget);
-      expect(find.text('Your personal information'), findsOneWidget);
+      // Verify Profile header was removed while guest identity card remains
+      expect(find.text('Profile'), findsNothing);
+      expect(find.text('Your personal information'), findsNothing);
       expect(find.text('Guest Account'), findsOneWidget);
       expect(
         find.text('Sign in to sync your tools & preferences'),
@@ -98,12 +98,11 @@ void main() {
       // Verify header
       expect(find.text('Settings'), findsOneWidget);
 
-      // Verify Profile card authenticated header and badge
-      expect(find.text('Profile'), findsOneWidget);
-      expect(find.text('Primary'), findsOneWidget);
+      // Verify Profile header and subtitle were removed
+      expect(find.text('Profile'), findsNothing);
       expect(
         find.text('Active account and personal credentials'),
-        findsOneWidget,
+        findsNothing,
       );
 
       // Dynamic User Identity

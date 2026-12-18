@@ -1077,7 +1077,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (calc.activeMode != CalcMode.currency) ...[
+              if (!isMobile && calc.activeMode != CalcMode.currency) ...[
             if (calc.isSavingTape || calc.isSavingCompare)
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8.0),
