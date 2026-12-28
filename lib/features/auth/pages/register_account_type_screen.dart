@@ -40,7 +40,6 @@ class _RegisterAccountTypeScreenState
   bool _phoneOtpSent = false;
   bool _isSendingMobileOtp = false;
   bool _isVerifyingMobileOtp = false;
-  bool _showPassword = false;
   late CountryOption _selectedCountry;
   String get _selectedCountryCode => _selectedCountry.code;
   final _otpController = TextEditingController();
@@ -804,7 +803,7 @@ class _RegisterAccountTypeScreenState
     return s;
   }
 
-  // Password standard validator: at least 8 chars, 1 letter, 1 number
+  // Password standard validator: at least 8 chars, upper, lower, number, special, no spaces
   String? validatePasswordStrength(String password) {
     if (password.isEmpty) {
       return 'Password is required';
@@ -812,10 +811,20 @@ class _RegisterAccountTypeScreenState
     if (password.length < 8) {
       return 'Password must be at least 8 characters';
     }
-    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(password);
-    final hasDigit = RegExp(r'\d').hasMatch(password);
-    if (!hasLetter || !hasDigit) {
-      return 'Password must contain both letters and numbers';
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+      return 'Password must include at least one uppercase letter';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      return 'Password must include at least one lowercase letter';
+    }
+    if (!RegExp(r'\d').hasMatch(password)) {
+      return 'Password must include at least one number';
+    }
+    if (!RegExp(r'[^A-Za-z0-9\s]').hasMatch(password)) {
+      return 'Password must include at least one special character';
+    }
+    if (RegExp(r'\s').hasMatch(password)) {
+      return 'Password cannot contain spaces';
     }
     return null;
   }
@@ -3578,94 +3587,337 @@ class _RegisterAccountTypeScreenState
     }
   }
 
+  Widget _buildPasswordField({
+    required String label,
+    required TextEditingController controller,
+    required bool obscureText,
+    required VoidCallback onToggleObscure,
+    String? errorText,
+    ValueChanged<String>? onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          obscureText: obscureText,
+          onChanged: onChanged,
+          style: const TextStyle(fontSize: 14, color: Color(0xFF0F172A)),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xFFF4F5F7),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 15,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: Color(0xFFE2E8F0),
+                width: 1.2,
+              ),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(
+                color: errorText != null
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFFE2E8F0),
+                width: 1.2,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(
+                color: errorText != null
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFF5B35E5),
+                width: 1.6,
+              ),
+            ),
+            suffixIcon: IconButton(
+              icon: Icon(
+                obscureText
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: const Color(0xFF64748B),
+                size: 20,
+              ),
+              onPressed: onToggleObscure,
+              tooltip: obscureText ? 'Show password' : 'Hide password',
+            ),
+          ),
+        ),
+        if (errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5, left: 4),
+            child: Text(
+              errorText,
+              style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordRuleRow(String text, bool met) {
+    final color = met ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(
+            met ? Icons.check_rounded : Icons.close_rounded,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPersonalPasswordStep(bool isMobile) {
+    final pass = _passwordController.text;
+    final rePass = _retypePasswordController.text;
+
+    final hasMinLength = pass.length >= 8;
+    final hasUppercase = RegExp(r'[A-Z]').hasMatch(pass);
+    final hasLowercase = RegExp(r'[a-z]').hasMatch(pass);
+    final hasNumber = RegExp(r'\d').hasMatch(pass);
+    final hasSpecial = RegExp(r'[^A-Za-z0-9\s]').hasMatch(pass);
+    final noSpaces = pass.isNotEmpty && !RegExp(r'\s').hasMatch(pass);
+
+    final rules = [
+      hasMinLength,
+      hasUppercase,
+      hasLowercase,
+      hasNumber,
+      hasSpecial,
+      noSpaces,
+    ];
+    final metCount = rules.where((r) => r).length;
+    final allRulesMet = metCount == rules.length;
+
+    int activeSegments = 0;
+    String strengthLabel = '';
+    Color strengthColor = const Color(0xFF64748B);
+
+    if (pass.isNotEmpty) {
+      if (metCount <= 2) {
+        activeSegments = 1;
+        strengthLabel = 'Weak';
+        strengthColor = const Color(0xFFDC2626);
+      } else if (metCount <= 4) {
+        activeSegments = 2;
+        strengthLabel = 'Fair';
+        strengthColor = const Color(0xFFF59E0B);
+      } else if (metCount == 5) {
+        activeSegments = 3;
+        strengthLabel = 'Good';
+        strengthColor = const Color(0xFF2563EB);
+      } else {
+        activeSegments = 4;
+        strengthLabel = 'Strong';
+        strengthColor = const Color(0xFF16A34A);
+      }
+    }
+
+    final isFormReady = allRulesMet && rePass.isNotEmpty && rePass == pass;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Center(
           child: Text(
-            'Create Password',
+            'Secure your account',
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w700,
               color: Color(0xFF0F172A),
             ),
+            textAlign: TextAlign.center,
           ),
         ),
         const SizedBox(height: 6),
         const Center(
           child: Text(
-            'Create a strong password to protect your account.',
+            'Set a strong password for your new account.',
             style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             textAlign: TextAlign.center,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
 
-        _buildSimpleInput(
+        _buildPasswordField(
           label: 'Password',
           controller: _passwordController,
-          hintText: 'Enter at least 8 characters',
+          obscureText: _obscurePassword,
           errorText: _passwordError,
-          obscureText: !_showPassword,
-          onChanged: (v) {
-            if (_passwordError != null) {
-              setState(() => _passwordError = null);
-            }
+          onToggleObscure: () {
+            setState(() => _obscurePassword = !_obscurePassword);
           },
-        ),
-        const SizedBox(height: 16),
-
-        _buildSimpleInput(
-          label: 'Retype Password',
-          controller: _retypePasswordController,
-          hintText: 'Confirm your password',
-          errorText: _retypePasswordError,
-          obscureText: !_showPassword,
-          onChanged: (v) {
-            if (_retypePasswordError != null) {
-              setState(() => _retypePasswordError = null);
-            }
+          onChanged: (_) {
+            setState(() {
+              if (_passwordError != null) _passwordError = null;
+              if (_retypePasswordError != null &&
+                  _retypePasswordController.text == _passwordController.text) {
+                _retypePasswordError = null;
+              }
+            });
           },
         ),
         const SizedBox(height: 10),
 
+        // Password strength header
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: _showPassword,
-                activeColor: const Color(0xFF4F46E5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                onChanged: (val) {
-                  setState(() => _showPassword = val ?? false);
-                },
+            const Text(
+              'Password strength',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF64748B),
               ),
             ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: GestureDetector(
-                onTap: () {
-                  setState(() => _showPassword = !_showPassword);
-                },
-                child: const Text(
-                  'Show password',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF334155),
-                    fontWeight: FontWeight.w500,
-                  ),
+            if (strengthLabel.isNotEmpty)
+              Text(
+                strengthLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: strengthColor,
                 ),
               ),
-            ),
           ],
         ),
+        const SizedBox(height: 6),
 
-        const SizedBox(height: 32),
+        // 4-segment strength bar
+        Row(
+          children: List.generate(4, (index) {
+            final isActive = index < activeSegments;
+            return Expanded(
+              child: Container(
+                height: 4,
+                margin: EdgeInsets.only(right: index < 3 ? 6 : 0),
+                decoration: BoxDecoration(
+                  color: isActive ? strengthColor : const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 10),
+
+        // 6 password rules (2 columns on standard widths, stacked on very narrow widths)
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 340) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildPasswordRuleRow('Minimum 8 characters', hasMinLength),
+                  _buildPasswordRuleRow(
+                    'At least one uppercase letter',
+                    hasUppercase,
+                  ),
+                  _buildPasswordRuleRow(
+                    'At least one lowercase letter',
+                    hasLowercase,
+                  ),
+                  _buildPasswordRuleRow('At least one number', hasNumber),
+                  _buildPasswordRuleRow(
+                    'At least one special character',
+                    hasSpecial,
+                  ),
+                  _buildPasswordRuleRow('No spaces', noSpaces),
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildPasswordRuleRow(
+                        'Minimum 8 characters',
+                        hasMinLength,
+                      ),
+                      _buildPasswordRuleRow(
+                        'At least one lowercase letter',
+                        hasLowercase,
+                      ),
+                      _buildPasswordRuleRow(
+                        'At least one special character',
+                        hasSpecial,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildPasswordRuleRow(
+                        'At least one uppercase letter',
+                        hasUppercase,
+                      ),
+                      _buildPasswordRuleRow('At least one number', hasNumber),
+                      _buildPasswordRuleRow('No spaces', noSpaces),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+
+        _buildPasswordField(
+          label: 'Confirm Password',
+          controller: _retypePasswordController,
+          obscureText: _obscureRetypePassword,
+          errorText: _retypePasswordError,
+          onToggleObscure: () {
+            setState(() => _obscureRetypePassword = !_obscureRetypePassword);
+          },
+          onChanged: (v) {
+            setState(() {
+              if (_retypePasswordError != null) {
+                _retypePasswordError = null;
+              }
+            });
+          },
+        ),
+
+        const SizedBox(height: 28),
         _buildStepFooter(
           onBack: () {
             setState(() {
@@ -3679,10 +3931,11 @@ class _RegisterAccountTypeScreenState
               }
             });
           },
-          primaryLabel: 'Create Account',
+          primaryLabel: 'Complete Setup',
+          primaryEnabled: isFormReady,
           onPrimary: _registerAndCreateAccount,
           isLoading: _isRegistering,
-          showArrow: true,
+          showArrow: false,
         ),
       ],
     );
@@ -3780,7 +4033,7 @@ class _RegisterAccountTypeScreenState
       if (!mounted) return;
       setState(() => _isRegistering = false);
 
-      if (isBusiness) {
+      if (isBusiness && _businessFlow == 'primary') {
         final businessEmail = '$uName@bnxmail.com';
         try {
           await AuthRepository.login(businessEmail, pass);
@@ -3808,12 +4061,28 @@ class _RegisterAccountTypeScreenState
         return;
       }
 
+      if (isBusiness) {
+        final businessEmail = '$uName@bnxmail.com';
+        await TokenService.setBusinessOnboardingCompleted(
+          businessEmail,
+          completed: true,
+        );
+        await TokenService.setBusinessOnboardingCompleted(
+          uName,
+          completed: true,
+        );
+      }
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             isChild
                 ? 'Child account successfully created! Please log in.'
-                : 'Account successfully created! Please log in.',
+                : (isBusiness
+                      ? 'Business account successfully created! Please log in.'
+                      : 'Account successfully created! Please log in.'),
           ),
           backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
