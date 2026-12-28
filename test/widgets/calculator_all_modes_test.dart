@@ -1,5 +1,6 @@
 import 'package:bit_tools_backend/core/models/calculator_models.dart';
 import 'package:bit_tools_backend/core/providers/calculator_provider.dart';
+import 'package:bit_tools_backend/core/providers/currency_converter_provider.dart';
 import 'package:bit_tools_backend/core/services/calculator_api_service.dart';
 import 'package:bit_tools_backend/features/calculator/calculator_screen.dart';
 import 'package:bit_tools_backend/features/calculator/widgets/bmi_calculator_dialog.dart';
@@ -210,5 +211,62 @@ void main() {
       expect(find.text('Calculation Logs'), findsNothing);
       expect(provider.runningTotal, closeTo(118.0, 0.01));
     });
+
+    testWidgets(
+      'Mobile (390x844): INR converter switch copies tape running total into Rupees bar',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final provider = CalculatorProvider();
+        provider.enterDigit('1');
+        provider.enterDigit('5');
+        provider.enterDigit('2');
+        provider.enterDigit('7');
+        provider.enterDigit('4');
+        provider.commitEntry();
+        expect(provider.runningTotal, closeTo(15274.0, 0.01));
+
+        final currencyProvider = CurrencyConverterProvider();
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<CalculatorProvider>.value(value: provider),
+              ChangeNotifierProvider<CurrencyConverterProvider>.value(
+                value: currencyProvider,
+              ),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(body: CalculatorScreen()),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+
+        // Open INR Currency Converter
+        await tester.tap(find.text('INR'));
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(find.text('LIVE CURRENCY CONVERTER'), findsOneWidget);
+        expect(find.text('Use tape total'), findsOneWidget);
+
+        // Toggle the switch ON
+        final switchFinder = find.byType(Switch);
+        await tester.ensureVisible(switchFinder);
+        await tester.tap(switchFinder);
+        await tester.pump(const Duration(milliseconds: 250));
+
+        // Verify the bottom currency bar now contains 15274
+        expect(currencyProvider.quoteAmountController.text, '15274');
+        expect(find.text('₹15,274.00'), findsOneWidget);
+
+        // Entering a very large number should not trigger RenderFlex overflow
+        currencyProvider.quoteAmountController.text = '435435434324324324';
+        currencyProvider.updateQuoteAmount('435435434324324324');
+        await tester.pump(const Duration(milliseconds: 100));
+      },
+    );
   });
 }

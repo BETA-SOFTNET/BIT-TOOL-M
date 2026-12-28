@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/models/currency_models.dart';
+import '../../../core/providers/calculator_provider.dart';
 import '../../../core/providers/currency_converter_provider.dart';
 import '../../../core/widgets/neumorphic_widgets.dart';
 
@@ -17,6 +18,8 @@ class CurrencyConverterWidget extends StatefulWidget {
 }
 
 class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
+  bool _useTapeTotal = false;
+
   @override
   void initState() {
     super.initState();
@@ -25,6 +28,42 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
         context.read<CurrencyConverterProvider>().ensureInitialized();
       }
     });
+  }
+
+  CalculatorProvider? _getCalculatorProvider(BuildContext context) {
+    try {
+      return Provider.of<CalculatorProvider>(context, listen: true);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _formatPlainTotal(double value) {
+    if (value == value.roundToDouble()) {
+      return value.round().toString();
+    }
+    return double.parse(value.toStringAsFixed(2)).toString();
+  }
+
+  void _applyTapeTotal(
+    CurrencyConverterProvider provider,
+    double runningTotal,
+  ) {
+    final amountStr = _formatPlainTotal(runningTotal);
+    if (provider.baseCurrency.code == 'INR' &&
+        provider.quoteCurrency.code != 'INR') {
+      provider.baseAmountController.text = amountStr;
+      provider.baseAmountController.selection = TextSelection.collapsed(
+        offset: amountStr.length,
+      );
+      provider.updateBaseAmount(amountStr);
+      return;
+    }
+    provider.quoteAmountController.text = amountStr;
+    provider.quoteAmountController.selection = TextSelection.collapsed(
+      offset: amountStr.length,
+    );
+    provider.updateQuoteAmount(amountStr);
   }
 
   Future<void> _openAttributionUrl() async {
@@ -236,16 +275,19 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final calcProvider = _getCalculatorProvider(context);
+    final hasTapeTotal = calcProvider != null &&
+        (calcProvider.tapeEntries.isNotEmpty || calcProvider.runningTotal != 0);
 
     return Consumer<CurrencyConverterProvider>(
       builder: (context, provider, _) {
         return NeumorphicCard(
           borderRadius: 20,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Header: Title & Quick Refresh ──
+              // ── Header: Title & Compact Use Tape Total Switch ──
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -260,11 +302,11 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                           ),
                           child: const Icon(
                             Icons.currency_exchange_rounded,
-                            size: 18,
+                            size: 17,
                             color: Color(0xFF2563EB),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,15 +316,15 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.6,
+                                  letterSpacing: 0.4,
                                   color: textColor,
                                 ),
                               ),
                               const SizedBox(height: 1),
                               Text(
-                                'Real-time reference exchange rates (Frankfurter)',
+                                'Reference rates (Frankfurter)',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -297,32 +339,66 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Row(
-                    children: [
-                      if (provider.isLoadingRate)
-                        const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
-                          ),
-                        )
-                      else
-                        IconButton(
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          tooltip: 'Refresh live rate',
-                          color: subColor,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () => provider.refreshRate(),
+                  if (hasTapeTotal) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.only(
+                        left: 9,
+                        right: 3,
+                        top: 2,
+                        bottom: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF0F9FF),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF1E3A8A)
+                              : const Color(0xFFBAE6FD),
                         ),
-                    ],
-                  ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Use tape total',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          SizedBox(
+                            height: 24,
+                            child: FittedBox(
+                              fit: BoxFit.contain,
+                              child: Switch.adaptive(
+                                value: _useTapeTotal,
+                                activeTrackColor: const Color(0xFF2563EB),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                onChanged: (enabled) {
+                                  setState(() => _useTapeTotal = enabled);
+                                  if (enabled) {
+                                    _applyTapeTotal(
+                                      provider,
+                                      calcProvider.runningTotal,
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // ── Error Banner if any ──
               if (provider.rateError != null) ...[
@@ -420,7 +496,12 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                       provider.baseAmountController.text,
                       provider.baseCurrency,
                     ),
-                    onAmountChanged: (val) => provider.updateBaseAmount(val),
+                    onAmountChanged: (val) {
+                      if (_useTapeTotal) {
+                        setState(() => _useTapeTotal = false);
+                      }
+                      provider.updateBaseAmount(val);
+                    },
                     isDark: isDark,
                     textColor: textColor,
                     subColor: subColor,
@@ -436,7 +517,12 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                       provider.quoteAmountController.text,
                       provider.quoteCurrency,
                     ),
-                    onAmountChanged: (val) => provider.updateQuoteAmount(val),
+                    onAmountChanged: (val) {
+                      if (_useTapeTotal) {
+                        setState(() => _useTapeTotal = false);
+                      }
+                      provider.updateQuoteAmount(val);
+                    },
                     isDark: isDark,
                     textColor: textColor,
                     subColor: subColor,
@@ -773,18 +859,23 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'Formatted:',
                   style: TextStyle(fontSize: 10, color: subColor),
                 ),
-                Text(
-                  formattedEquivalent,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    formattedEquivalent,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
                   ),
                 ),
               ],

@@ -48,10 +48,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
       'Employee',
       'Partner',
       'Other',
+      'Custom',
     ];
     if (!roleOptions.contains(selectedRole)) {
       roleOptions.insert(0, selectedRole);
     }
+    final customRoleController = TextEditingController();
 
     showDialog(
       context: context,
@@ -295,7 +297,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                       ? null
                                       : (val) {
                                           if (val != null) {
-                                            setDialogState(() => selectedRole = val);
+                                            setDialogState(() {
+                                              selectedRole = val;
+                                              dialogError = null;
+                                            });
                                           }
                                         },
                                 ),
@@ -304,6 +309,28 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           ),
                         ],
                       ),
+                      if (selectedRole == 'Custom') ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          'CUSTOM ROLE *',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                            color: labelColor,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: customRoleController,
+                          enabled: !isSubmitting,
+                          textCapitalization: TextCapitalization.words,
+                          style: TextStyle(color: textColor, fontSize: 14),
+                          decoration: buildFieldDecoration(
+                            'e.g. Family, Friend, Team Lead',
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 28),
 
                       // Actions: Cancel & Create Contact / Save Changes
@@ -365,6 +392,17 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                       return;
                                     }
 
+                                    final effectiveRole = selectedRole == 'Custom'
+                                        ? customRoleController.text.trim()
+                                        : selectedRole;
+                                    if (selectedRole == 'Custom' &&
+                                        effectiveRole.isEmpty) {
+                                      setDialogState(() {
+                                        dialogError = 'Please enter a custom role.';
+                                      });
+                                      return;
+                                    }
+
                                     setDialogState(() {
                                       isSubmitting = true;
                                       dialogError = null;
@@ -383,7 +421,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                           phone: phoneController.text.trim(),
                                           company: '',
                                           notes: '',
-                                          role: selectedRole,
+                                          role: effectiveRole,
                                           applicationName: 'Bit tool',
                                         );
                                       } else {
@@ -395,7 +433,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                           phone: phoneController.text.trim(),
                                           company: contact.company,
                                           notes: contact.notes,
-                                          role: selectedRole,
+                                          role: effectiveRole,
                                           applicationName: contact.applicationName
                                                   .trim()
                                                   .isNotEmpty

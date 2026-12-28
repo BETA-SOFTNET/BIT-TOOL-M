@@ -376,5 +376,41 @@ void main() {
         expect(find.text('recording in cliks'), findsWidgets);
       },
     );
+
+    testWidgets(
+      'selecting Custom role in Create New Contact allows entering custom text',
+      (WidgetTester tester) async {
+        final provider = ContactsProvider(null, mockService, mockAuth);
+
+        await tester.pumpWidget(_wrapWithProviders(contactsProvider: provider));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('New Contact'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'e.g. John Doe'),
+          'Monica Raj',
+        );
+
+        await tester.tap(find.byType(DropdownButtonFormField<String>));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Custom').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('CUSTOM ROLE *'), findsOneWidget);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'e.g. Family, Friend, Team Lead'),
+          'Family Member',
+        );
+
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Create Contact'));
+        await tester.pumpAndSettle();
+
+        expect(mockService.createCalls, 1);
+        expect(find.text('Family Member'), findsOneWidget);
+      },
+    );
   });
 }
