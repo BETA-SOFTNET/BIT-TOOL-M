@@ -24,6 +24,8 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NSCameraUsageDescription</key>
@@ -34,6 +36,8 @@
 		<string>Bit tool needs access to your location to provide accurate local weather forecasts and regional updates.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Bit tool needs access to the microphone for recording audio notes and video.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Bit tool needs access to your photo library to attach images to your notes and profile.</string>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>
