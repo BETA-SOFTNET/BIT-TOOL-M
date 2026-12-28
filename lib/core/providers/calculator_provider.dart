@@ -72,6 +72,12 @@ class CalculatorProvider extends ChangeNotifier {
   String? _currentUserId;
   AuthProvider? _authProvider;
 
+  // Active backend session & sequential persistence queue for real-time auto-save
+  String? _activeBackendSessionId;
+  int _persistenceEpoch = 0;
+  Future<void> _persistenceQueue = Future.value();
+  String? _lastSaveError;
+
   // In-flight request deduplication
   Future<void>? _pendingHistoryFetch;
   Future<void>? _pendingCompareFetch;
@@ -125,6 +131,7 @@ class CalculatorProvider extends ChangeNotifier {
   bool get isSavingTape => _isSavingTape;
   bool get isSavingCompare => _isSavingCompare;
   bool get isDeleting => _isDeleting;
+  String? get lastSaveError => _lastSaveError;
 
   AuthProvider? get authProvider => _authProvider;
 
@@ -135,10 +142,19 @@ class CalculatorProvider extends ChangeNotifier {
   /// Handles account switching and data isolation between users.
   void updateAuth(AuthProvider authProvider) {
     _authProvider = authProvider;
-    final newUserId = authProvider.user?.id.toString();
+    final user = authProvider.user;
+    final emailKey = user?.email.trim().toLowerCase();
+    final newUserId = (emailKey != null && emailKey.isNotEmpty)
+        ? emailKey
+        : user?.id.toString();
 
     if (!authProvider.isAuthenticated || newUserId == null) {
-      if (_currentUserId != null || _sessions.isNotEmpty) {
+      if (_currentUserId != null ||
+          _sessions.isNotEmpty ||
+          _tapeEntries.isNotEmpty ||
+          _hasBase ||
+          _comparisonRows.isNotEmpty ||
+          _display != '0') {
         if (kDebugMode) {
           debugPrint(
             '[CalculatorProvider] User signed out. Invalidating calculator state.',
@@ -168,6 +184,10 @@ class CalculatorProvider extends ChangeNotifier {
     _activeCompareRequestId++;
     _pendingHistoryFetch = null;
     _pendingCompareFetch = null;
+
+    // Clear API history state
+    _activeBackendSessionId = null;
+    _persistenceEpoch++;
     _sessions = [];
     _allSessions = [];
     _compareSessions = [];
@@ -176,8 +196,29 @@ class CalculatorProvider extends ChangeNotifier {
     _history.clear();
     _status = CalculatorStatus.initial;
     _errorMessage = null;
+    _lastSaveError = null;
     _isSavingTape = false;
+    _isSavingCompare = false;
     _isDeleting = false;
+
+    // Clear in-memory calculation workspace so previous account's
+    // calculations never leak into another account.
+    _tapeEntries.clear();
+    _currentInput = '0';
+    _hasTypedInput = false;
+    _pendingOperator = '+';
+    _runningTotal = 0.0;
+    _hasBase = false;
+    _setBaseValue = '0';
+    _display = '0';
+    _equation = '';
+    _activeMode = CalcMode.gst;
+    _showScientific = false;
+    _comparisonRows.clear();
+    _comparisonSides
+      ..clear()
+      ..addAll(['A', 'B']);
+
     notifyListeners();
   }
 
@@ -220,9 +261,27 @@ class CalculatorProvider extends ChangeNotifier {
       }
     }
 
-    // Sort tapes descending by date
+    // Build lookup for createdAt timestamps so tapes sort newest-first
+    final Map<String, DateTime?> createdAtById = {};
+    for (final session in source) {
+      createdAtById[session.id] = session.createdAt ?? session.updatedAt;
+    }
+
+    // Sort tapes descending by timestamp (fallback to id when missing/equal)
     for (final tapes in appTapesMap.values) {
-      tapes.sort((a, b) => b.id.compareTo(a.id));
+      tapes.sort((a, b) {
+        final dtA = createdAtById[a.id];
+        final dtB = createdAtById[b.id];
+        if (dtA != null && dtB != null) {
+          final cmp = dtB.compareTo(dtA);
+          if (cmp != 0) return cmp;
+        } else if (dtA != null) {
+          return -1;
+        } else if (dtB != null) {
+          return 1;
+        }
+        return b.id.compareTo(a.id);
+      });
     }
 
     // Build the ordered items list
@@ -322,6 +381,7 @@ class CalculatorProvider extends ChangeNotifier {
 
       _sessions = standard.isNotEmpty ? standard : (all.isNotEmpty ? all : []);
       _allSessions = mergedMap.values.toList();
+      _syncHistorySectionsFromSessions();
 
       _status = CalculatorStatus.loaded;
       notifyListeners();
@@ -353,12 +413,199 @@ class CalculatorProvider extends ChangeNotifier {
     }
   }
 
+  /// Synchronizes `_historySections` from backend-persisted `_sessions` /
+  /// `_allSessions` so the in-calculator History Logs view reflects real
+  /// backend records while preserving any unsaved comparison sections.
+  void _syncHistorySectionsFromSessions() {
+    final source = _allSessions.isNotEmpty ? _allSessions : _sessions;
+    final sorted = List<CalculatorSession>.from(source)
+      ..sort((a, b) {
+        final dtA = a.createdAt ?? a.updatedAt;
+        final dtB = b.createdAt ?? b.updatedAt;
+        if (dtA != null && dtB != null) return dtB.compareTo(dtA);
+        if (dtA != null) return -1;
+        if (dtB != null) return 1;
+        return b.id.compareTo(a.id);
+      });
+
+    final comparisonSections = _historySections
+        .where((s) => s.type == CalculationType.comparison)
+        .toList();
+
+    final mapped = sorted
+        .where((s) => s.items.isNotEmpty)
+        .map(
+          (s) => HistorySection(
+            id: s.id,
+            timestamp: s.createdAt ?? s.updatedAt ?? DateTime.now(),
+            tapeEntries: s.items.map((item) => item.toTapeEntry()).toList(),
+            type: CalculationType.tape,
+            totalValue: s.totalAmount ??
+                (s.items.isNotEmpty ? s.items.last.runningTotal : 0.0),
+          ),
+        )
+        .toList();
+
+    _historySections
+      ..clear()
+      ..addAll(mapped)
+      ..addAll(comparisonSections);
+  }
+
+  void _upsertLocalSession(CalculatorSession session) {
+    final sIdx = _sessions.indexWhere((s) => s.id == session.id);
+    if (sIdx != -1) {
+      _sessions[sIdx] = session;
+    } else {
+      _sessions.insert(0, session);
+    }
+
+    final aIdx = _allSessions.indexWhere((s) => s.id == session.id);
+    if (aIdx != -1) {
+      _allSessions[aIdx] = session;
+    } else {
+      _allSessions.insert(0, session);
+    }
+
+    _syncHistorySectionsFromSessions();
+    if (_status == CalculatorStatus.initial || _status == CalculatorStatus.error) {
+      _status = CalculatorStatus.loaded;
+    }
+    notifyListeners();
+  }
+
+  /// Persists a newly committed [TapeEntry] to the backend calculator API
+  /// (`POST /sessions` on first item, then `POST /sessions/:id/items`)
+  /// strictly in order, without blocking the UI.
+  ///
+  /// Matches the exact web payload:
+  /// - `POST /sessions`: `{title, mode, currency}`
+  /// - `POST /sessions/:id/items`: `{sequence, value, operator, runningTotal, label}`
+  void _enqueuePersistTapeEntry(TapeEntry entry, {required int sequence}) {
+    // Skip auto-persistence when no AuthProvider is attached (isolated unit tests).
+    if (_authProvider == null) return;
+    if (!entry.value.isFinite || !entry.runningTotal.isFinite) return;
+
+    final epoch = _persistenceEpoch;
+    final modeStr =
+        (_activeMode == CalcMode.gst || _activeMode == CalcMode.discount)
+            ? 'business'
+            : 'standard';
+    final currencyStr = _currencyType == CurrencyType.usd ? 'USD' : 'INR';
+    final op = entry.isBase
+        ? '='
+        : (entry.operator == '×' || entry.operator == 'x'
+              ? '*'
+              : (entry.operator == '÷' ? '/' : entry.operator));
+    final label = entry.isBase
+        ? (entry.label?.trim().isNotEmpty == true
+              ? entry.label!.trim()
+              : 'Base Amount')
+        : (entry.label ?? entry.presetTag ?? '');
+
+    _persistenceQueue = _persistenceQueue.then((_) async {
+      if (epoch != _persistenceEpoch) return;
+      try {
+        CalculatorSession? currentSession;
+        if (_activeBackendSessionId == null) {
+          final now = DateTime.now();
+          final timeStr =
+              '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+          final created = await _apiService.createSession(
+            title: 'Tape - $timeStr',
+            mode: modeStr,
+            currency: currencyStr,
+          );
+          if (created.id.trim().isEmpty) {
+            throw StateError('POST /sessions returned an empty session id.');
+          }
+          if (epoch != _persistenceEpoch) return;
+          _activeBackendSessionId = created.id;
+          currentSession = created;
+          if (kDebugMode) {
+            debugPrint(
+              '[CalculatorProvider] Auto-persist created session: ${created.id} (${created.title})',
+            );
+          }
+        } else {
+          final existingIdx =
+              _sessions.indexWhere((s) => s.id == _activeBackendSessionId);
+          if (existingIdx != -1) {
+            currentSession = _sessions[existingIdx];
+          }
+        }
+
+        final sessionId = _activeBackendSessionId!;
+        final savedItem = await _apiService.addSessionItem(
+          sessionId: sessionId,
+          sequence: sequence,
+          value: entry.value,
+          operator: op,
+          runningTotal: entry.runningTotal,
+          label: label,
+        );
+
+        if (kDebugMode) {
+          debugPrint(
+            '[CalculatorProvider] Auto-persist added item seq=$sequence to session=$sessionId (item=${savedItem.id})',
+          );
+        }
+
+        if (epoch != _persistenceEpoch) return;
+        _lastSaveError = null;
+
+        // Immediately reflect the persisted session/item in local state so
+        // both Cross-App History and Calculation Logs update without flicker.
+        if (currentSession != null) {
+          final updatedItems = List<CalculatorTapeItem>.from(currentSession.items)
+            ..removeWhere((i) => i.id == savedItem.id || i.sequence == savedItem.sequence)
+            ..add(savedItem)
+            ..sort((a, b) => a.sequence.compareTo(b.sequence));
+          _upsertLocalSession(
+            currentSession.copyWith(
+              items: updatedItems,
+              itemCount: updatedItems.length,
+              totalAmount: savedItem.runningTotal,
+              updatedAt: savedItem.createdAt ?? DateTime.now(),
+            ),
+          );
+        } else {
+          // Fallback: refresh from server if session wasn't cached locally.
+          fetchHistory(forceRefresh: true);
+        }
+      } on UnauthorizedException catch (e) {
+        _lastSaveError = e.message;
+        if (kDebugMode) {
+          debugPrint('[CalculatorProvider] Auto-persist skipped (unauthorized): $e');
+        }
+      } catch (e) {
+        _lastSaveError = _resolveErrorMessage(e);
+        if (kDebugMode) {
+          debugPrint('[CalculatorProvider] Auto-persist FAILED: $e');
+        }
+        notifyListeners();
+      }
+    });
+  }
+
   /// Saves the current workspace tape entries as a persistent session (POST /sessions).
   Future<CalculatorSession?> saveTapeSession({
     String? title,
     String? applicationName,
   }) async {
     if (_tapeEntries.isEmpty) return null;
+
+    await _persistenceQueue;
+    if (_activeBackendSessionId != null) {
+      final existingIdx =
+          _sessions.indexWhere((s) => s.id == _activeBackendSessionId);
+      if (existingIdx != -1) {
+        return _sessions[existingIdx];
+      }
+      try {
+        return await fetchSessionDetails(_activeBackendSessionId!);
+      } catch (_) {}
+    }
 
     _isSavingTape = true;
     notifyListeners();
@@ -369,28 +616,40 @@ class CalculatorProvider extends ChangeNotifier {
           '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
       final defaultTitle = 'Tape - $timeStr';
       final finalTitle = title?.trim().isNotEmpty == true ? title!.trim() : defaultTitle;
-      final finalAppName = applicationName ?? 'Bit tool';
 
-      // 1. Create the session
+      // 1. Create the session (matching web payload; only include applicationName if supplied)
       final createdSession = await _apiService.createSession(
         title: finalTitle,
-        mode: _activeMode == CalcMode.gst ? 'business' : 'standard',
+        mode: (_activeMode == CalcMode.gst || _activeMode == CalcMode.discount)
+            ? 'business'
+            : 'standard',
         currency: _currencyType == CurrencyType.usd ? 'USD' : 'INR',
-        applicationName: finalAppName,
+        applicationName: applicationName,
       );
 
       // 2. Add each tape item
       final savedItems = <CalculatorTapeItem>[];
       for (int i = 0; i < _tapeEntries.length; i++) {
         final entry = _tapeEntries[i];
-        final op = (entry.operator == '=' || entry.operator.isEmpty) ? '+' : entry.operator;
+        final op = entry.isBase
+            ? '='
+            : (entry.operator == '×' || entry.operator == 'x'
+                  ? '*'
+                  : (entry.operator == '÷'
+                        ? '/'
+                        : (entry.operator.isEmpty ? '+' : entry.operator)));
+        final label = entry.isBase
+            ? (entry.label?.trim().isNotEmpty == true
+                  ? entry.label!.trim()
+                  : 'Base Amount')
+            : (entry.label ?? entry.presetTag ?? '');
         final savedItem = await _apiService.addSessionItem(
           sessionId: createdSession.id,
           sequence: i + 1,
           value: entry.value,
           operator: op,
           runningTotal: entry.runningTotal,
-          label: entry.label ?? entry.presetTag ?? '',
+          label: label,
         );
         savedItems.add(savedItem);
       }
@@ -401,7 +660,9 @@ class CalculatorProvider extends ChangeNotifier {
         totalAmount: _runningTotal,
       );
 
-      _sessions.insert(0, fullSession);
+      _activeBackendSessionId = fullSession.id;
+      _lastSaveError = null;
+      _upsertLocalSession(fullSession);
 
       sessionProvider?.logActivity(
         iconName: 'calculate',
@@ -479,6 +740,11 @@ class CalculatorProvider extends ChangeNotifier {
       await _apiService.deleteSession(id);
       _sessions.removeWhere((s) => s.id == id);
       _allSessions.removeWhere((s) => s.id == id);
+      if (_activeBackendSessionId == id) {
+        _activeBackendSessionId = null;
+        _persistenceEpoch++;
+      }
+      _syncHistorySectionsFromSessions();
 
       sessionProvider?.logActivity(
         iconName: 'delete',
@@ -509,6 +775,9 @@ class CalculatorProvider extends ChangeNotifier {
       await _apiService.clearAllSessions();
       _sessions.clear();
       _allSessions.clear();
+      _activeBackendSessionId = null;
+      _persistenceEpoch++;
+      _syncHistorySectionsFromSessions();
 
       sessionProvider?.logActivity(
         iconName: 'delete_sweep',
@@ -767,15 +1036,15 @@ class CalculatorProvider extends ChangeNotifier {
     if (!_hasBase) {
       _runningTotal = value;
       _hasBase = true;
-      _tapeEntries.add(
-        TapeEntry(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          operator: '=',
-          value: value,
-          runningTotal: _runningTotal,
-          isBase: true,
-        ),
+      final baseEntry = TapeEntry(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        operator: '=',
+        value: value,
+        runningTotal: _runningTotal,
+        isBase: true,
       );
+      _tapeEntries.add(baseEntry);
+      _enqueuePersistTapeEntry(baseEntry, sequence: _tapeEntries.length);
       sessionProvider?.logActivity(
         iconName: 'calculate',
         device: 'Current Device',
@@ -804,14 +1073,14 @@ class CalculatorProvider extends ChangeNotifier {
         newTotal = _runningTotal / value;
       }
       _runningTotal = newTotal;
-      _tapeEntries.add(
-        TapeEntry(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          operator: _pendingOperator,
-          value: value,
-          runningTotal: _runningTotal,
-        ),
+      final entry = TapeEntry(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        operator: _pendingOperator,
+        value: value,
+        runningTotal: _runningTotal,
       );
+      _tapeEntries.add(entry);
+      _enqueuePersistTapeEntry(entry, sequence: _tapeEntries.length);
       sessionProvider?.logActivity(
         iconName: 'calculate',
         device: 'Current Device',
@@ -842,18 +1111,20 @@ class CalculatorProvider extends ChangeNotifier {
     final value = double.tryParse(_setBaseValue);
     if (value == null || value == 0) return;
 
+    _activeBackendSessionId = null;
+    _persistenceEpoch++;
     _tapeEntries.clear();
     _runningTotal = value;
     _hasBase = true;
-    _tapeEntries.add(
-      TapeEntry(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        operator: '=',
-        value: value,
-        runningTotal: _runningTotal,
-        isBase: true,
-      ),
+    final baseEntry = TapeEntry(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      operator: '=',
+      value: value,
+      runningTotal: _runningTotal,
+      isBase: true,
     );
+    _tapeEntries.add(baseEntry);
+    _enqueuePersistTapeEntry(baseEntry, sequence: 1);
     _setBaseValue = '0';
     _currentInput = '0';
     _hasTypedInput = false;
@@ -867,8 +1138,12 @@ class CalculatorProvider extends ChangeNotifier {
   }
 
   void clearAll() {
-    saveCurrentToHistory();
+    if (_authProvider?.isAuthenticated != true) {
+      saveCurrentToHistory();
+    }
 
+    _activeBackendSessionId = null;
+    _persistenceEpoch++;
     _tapeEntries.clear();
     _currentInput = '0';
     _hasTypedInput = false;
@@ -979,15 +1254,15 @@ class CalculatorProvider extends ChangeNotifier {
     if (!_hasBase || _runningTotal == 0) return;
     final gstAmount = _runningTotal * (percentage / 100.0);
     _runningTotal += gstAmount;
-    _tapeEntries.add(
-      TapeEntry(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        operator: '+',
-        value: gstAmount,
-        runningTotal: _runningTotal,
-        presetTag: '${percentage.toInt()}% GST',
-      ),
+    final gstEntry = TapeEntry(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      operator: '+',
+      value: gstAmount,
+      runningTotal: _runningTotal,
+      presetTag: '${percentage.toInt()}% GST',
     );
+    _tapeEntries.add(gstEntry);
+    _enqueuePersistTapeEntry(gstEntry, sequence: _tapeEntries.length);
     notifyListeners();
   }
 
@@ -995,15 +1270,15 @@ class CalculatorProvider extends ChangeNotifier {
     if (!_hasBase || _runningTotal == 0) return;
     final discountAmount = _runningTotal * (percentage / 100.0);
     _runningTotal -= discountAmount;
-    _tapeEntries.add(
-      TapeEntry(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        operator: '-',
-        value: discountAmount,
-        runningTotal: _runningTotal,
-        presetTag: '${percentage.toInt()}% Discount',
-      ),
+    final discountEntry = TapeEntry(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      operator: '-',
+      value: discountAmount,
+      runningTotal: _runningTotal,
+      presetTag: '${percentage.toInt()}% Discount',
     );
+    _tapeEntries.add(discountEntry);
+    _enqueuePersistTapeEntry(discountEntry, sequence: _tapeEntries.length);
     notifyListeners();
   }
 
@@ -1256,6 +1531,15 @@ class CalculatorProvider extends ChangeNotifier {
 
   void deleteHistorySection(String id) {
     _historySections.removeWhere((s) => s.id == id);
+    final isBackendSession =
+        _sessions.any((s) => s.id == id) || _allSessions.any((s) => s.id == id);
+    if (isBackendSession) {
+      deleteSession(id).catchError((e) {
+        if (kDebugMode) {
+          debugPrint('[CalculatorProvider] deleteHistorySection backend delete failed for $id: $e');
+        }
+      });
+    }
     notifyListeners();
   }
 
