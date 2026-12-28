@@ -255,14 +255,29 @@ class TokenService {
     if (cleanEmail.isEmpty) return;
 
     final existing = await getSavedAccountsFromRegistry();
-    final updated = existing.where((a) => a['email']?.toString().trim().toLowerCase() != cleanEmail).toList();
+    String? preservedAvatar;
+    final updated = <Map<String, dynamic>>[];
+    for (final a in existing) {
+      if (a['email']?.toString().trim().toLowerCase() == cleanEmail) {
+        final existingAvatar = a['avatarUrl']?.toString().trim();
+        if (existingAvatar != null && existingAvatar.isNotEmpty) {
+          preservedAvatar = existingAvatar;
+        }
+      } else {
+        updated.add(a);
+      }
+    }
+
+    final effectiveAvatar = (avatarUrl != null && avatarUrl.trim().isNotEmpty)
+        ? avatarUrl.trim()
+        : (preservedAvatar ?? '');
 
     updated.add({
       'email': cleanEmail,
       'name': name.isNotEmpty ? name : cleanEmail.split('@').first,
       'accessToken': accessToken,
       'refreshToken': refreshToken ?? '',
-      'avatarUrl': avatarUrl ?? '',
+      'avatarUrl': effectiveAvatar,
     });
 
     await _safeWrite(key: _kSavedAccountsRegistry, value: jsonEncode(updated));

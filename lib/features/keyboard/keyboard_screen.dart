@@ -23,7 +23,7 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
   bool _isCapsLock = false;
   bool _isNumberMode = false;
   bool _isEmojiMode = false;
-  bool _soundEnabled = true;
+  final bool _soundEnabled = true;
   KeyboardCaseMode _caseMode = KeyboardCaseMode.none;
   DateTime? _lastShiftTap;
   Timer? _backspaceTimer;
@@ -898,124 +898,142 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
           ],
         );
 
+        // Theme Selector Menu
+        final themeMenu = PopupMenuButton<KeyboardTheme>(
+          initialValue: _selectedTheme,
+          onSelected: (theme) => setState(() => _selectedTheme = theme),
+          tooltip: 'Switch Keyboard Theme',
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 7,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.palette_outlined,
+                  size: 16,
+                  color: Color(0xFF64748B),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _getThemeName(_selectedTheme),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_drop_down,
+                  size: 18,
+                  color: Color(0xFF64748B),
+                ),
+              ],
+            ),
+          ),
+          itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: KeyboardTheme.studioPro,
+              child: Text('Studio Pro (Default)'),
+            ),
+            const PopupMenuItem(
+              value: KeyboardTheme.cyberNeon,
+              child: Text('Cyber Neon (Glow)'),
+            ),
+            const PopupMenuItem(
+              value: KeyboardTheme.sunsetGlow,
+              child: Text('Sunset Glow'),
+            ),
+            const PopupMenuItem(
+              value: KeyboardTheme.retroTypewriter,
+              child: Text('Retro Typewriter'),
+            ),
+          ],
+        );
+
+        final deleteButton = IconButton(
+          onPressed: textLength > 0 ? _clearText : null,
+          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+          color: const Color(0xFFEF4444),
+          tooltip: 'Clear All',
+        );
+
+        final copyButton = ElevatedButton.icon(
+          onPressed: _copyText,
+          icon: const Icon(Icons.copy_rounded, size: 15),
+          label: const Text('Copy Text'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF2563EB),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        );
+
+        if (isCompact) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: themeMenu,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        deleteButton,
+                        const SizedBox(width: 6),
+                        copyButton,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
         final actionControls = Wrap(
           spacing: 6,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            // Sound Click Feedback Toggle
-            IconButton(
-              icon: Icon(
-                _soundEnabled
-                    ? Icons.volume_up_rounded
-                    : Icons.volume_off_rounded,
-                size: 20,
-                color: _soundEnabled
-                    ? const Color(0xFF2563EB)
-                    : const Color(0xFF94A3B8),
-              ),
-              onPressed: () => setState(() => _soundEnabled = !_soundEnabled),
-              tooltip: _soundEnabled ? 'Audio Click: ON' : 'Audio Click: OFF',
-            ),
-
-            // Theme Selector Menu
-            PopupMenuButton<KeyboardTheme>(
-              initialValue: _selectedTheme,
-              onSelected: (theme) => setState(() => _selectedTheme = theme),
-              tooltip: 'Switch Keyboard Theme',
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.palette_outlined,
-                      size: 16,
-                      color: Color(0xFF64748B),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _getThemeName(_selectedTheme),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_drop_down,
-                      size: 18,
-                      color: Color(0xFF64748B),
-                    ),
-                  ],
-                ),
-              ),
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: KeyboardTheme.studioPro,
-                  child: Text('Studio Pro (Default)'),
-                ),
-                const PopupMenuItem(
-                  value: KeyboardTheme.cyberNeon,
-                  child: Text('Cyber Neon (Glow)'),
-                ),
-                const PopupMenuItem(
-                  value: KeyboardTheme.sunsetGlow,
-                  child: Text('Sunset Glow'),
-                ),
-                const PopupMenuItem(
-                  value: KeyboardTheme.retroTypewriter,
-                  child: Text('Retro Typewriter'),
-                ),
-              ],
-            ),
-            IconButton(
-              onPressed: textLength > 0 ? _clearText : null,
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              color: const Color(0xFFEF4444),
-              tooltip: 'Clear All',
-            ),
-            ElevatedButton.icon(
-              onPressed: _copyText,
-              icon: const Icon(Icons.copy_rounded, size: 15),
-              label: const Text('Copy Text'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+            themeMenu,
+            deleteButton,
+            copyButton,
           ],
         );
-
-        if (isCompact) {
-          return Align(
-            alignment: Alignment.centerRight,
-            child: actionControls,
-          );
-        }
 
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1336,42 +1354,22 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
           ? _buildFullEmojiDeck(colors)
           : Column(
               children: [
-                // Deck Status Bar
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10, left: 6, right: 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          _buildIndicatorPill(
-                            label: 'SHIFT',
-                            isActive: _isShift && !_isCapsLock,
-                            activeColor: colors.accentColor,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildIndicatorPill(
-                            label: 'CAPS LOCK',
-                            isActive: _isCapsLock,
-                            activeColor: const Color(0xFF10B981),
-                          ),
-                        ],
-                      ),
-                      if (_isNumberMode)
-                        const Flexible(
-                          child: Text(
-                            'Symbols & Numbers',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF94A3B8),
-                            ),
-                          ),
+                if (_isNumberMode)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 10, left: 6, right: 6),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'Symbols & Numbers',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF94A3B8),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
-                ),
 
                 // ── Row 1 (10 Keys) ──────────────────────────────────────────
                 Row(
@@ -1825,48 +1823,6 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
           ],
         ),
       ],
-    );
-  }
-
-  Widget _buildIndicatorPill({
-    required String label,
-    required bool isActive,
-    required Color activeColor,
-  }) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: isActive
-            ? activeColor.withValues(alpha: 0.15)
-            : const Color(0xFFCBD5E1).withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isActive ? activeColor : const Color(0xFFCBD5E1),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: isActive ? activeColor : const Color(0xFF94A3B8),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: isActive ? activeColor : const Color(0xFF64748B),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

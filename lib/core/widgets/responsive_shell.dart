@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' as riverpod;
 import 'package:provider/provider.dart';
+import '../api/api_client.dart';
+import '../api/api_config.dart';
 import '../models/user_model.dart';
 import '../providers/app_providers.dart';
 import '../providers/auth_provider.dart';
@@ -87,14 +89,59 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   void initState() {
     super.initState();
     _searchFocusNode.addListener(_onSearchFocusChanged);
-    _savedAccountsFuture = TokenService.getSavedAccountsFromRegistry();
+    _savedAccountsFuture = _loadSavedAccountsWithAvatars();
   }
 
   void _refreshSavedAccounts() {
     if (!mounted) return;
     setState(() {
-      _savedAccountsFuture = TokenService.getSavedAccountsFromRegistry();
+      _savedAccountsFuture = _loadSavedAccountsWithAvatars();
     });
+  }
+
+  Future<List<Map<String, dynamic>>> _loadSavedAccountsWithAvatars() async {
+    final accounts = await TokenService.getSavedAccountsFromRegistry();
+    final enriched = <Map<String, dynamic>>[];
+
+    for (final acc in accounts) {
+      final email = (acc['email']?.toString() ?? '').trim().toLowerCase();
+      var avatarUrl = (acc['avatarUrl']?.toString() ?? '').trim();
+
+      if (avatarUrl.isEmpty && email.isNotEmpty) {
+        final cached = (await TokenService.getUserAvatar(email) ?? '').trim();
+        if (cached.isNotEmpty) {
+          avatarUrl = cached;
+        }
+      }
+
+      if (avatarUrl.isEmpty && email.isNotEmpty) {
+        final token = (acc['accessToken']?.toString() ?? '').trim();
+        if (token.isNotEmpty && token != 'mock_sso_token') {
+          try {
+            final raw = await ApiClient().get(
+              ApiConfig.currentUserUri,
+              token: token,
+            );
+            if (raw is Map<String, dynamic> &&
+                raw['success'] == true &&
+                raw['data'] is Map<String, dynamic>) {
+              final fetchedUser = UserModel.fromJson(
+                raw['data'] as Map<String, dynamic>,
+              );
+              final resolved = fetchedUser.resolvedProfilePictureUrl?.trim() ?? '';
+              if (resolved.isNotEmpty) {
+                avatarUrl = resolved;
+                await TokenService.saveUserAvatar(email, resolved);
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      enriched.add({...acc, 'avatarUrl': avatarUrl});
+    }
+
+    return enriched;
   }
 
   Future<void> _ensureCurrentAccountInRegistry(AuthProvider? auth) async {
@@ -2098,6 +2145,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     final bool isOnHome = isWide
         ? _currentIndex == 0
         : (_mobileNavTab == 0 && !_mobileToolOpened);
+    final bool isMobileProfileHome =
+        !isWide && _mobileNavTab == 1 && !_mobileToolOpened;
 
     return PopScope(
       canPop: isOnHome,
@@ -2122,10 +2171,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           ? const Color(0xFF0E131F)
           : const Color(0xFFF8FAFC),
       body: SafeArea(
+        top: !isMobileProfileHome,
         child: Column(
           children: [
             // ─── Top Navigation Bar ──────────────────────────────────────────
-            _buildTopNavBar(isWide, isDark),
+            if (!isMobileProfileHome) _buildTopNavBar(isWide, isDark),
 
             // ─── Main Body Area (Sidebar + Content) ──────────────────────────
             Expanded(
@@ -2151,12 +2201,22 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                       children: [
                         Positioned.fill(
                           child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
-                              (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
-                              (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
-                              (_mobileToolOpened && _currentIndex == 0) ? 82 : 0,
-                            ),
+                            padding: isMobileProfileHome
+                                ? EdgeInsets.zero
+                                : EdgeInsets.fromLTRB(
+                                    (_mobileToolOpened && _currentIndex == 0)
+                                        ? 4
+                                        : 12,
+                                    (_mobileToolOpened && _currentIndex == 0)
+                                        ? 4
+                                        : 12,
+                                    (_mobileToolOpened && _currentIndex == 0)
+                                        ? 4
+                                        : 12,
+                                    (_mobileToolOpened && _currentIndex == 0)
+                                        ? 82
+                                        : 0,
+                                  ),
                             child: _buildMobileBody(isDark),
                           ),
                         ),
@@ -2229,7 +2289,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                 ),
               )
             else
-              Flexible(
+              Expanded(
                 child: Text(
                   _currentIndex == 5
                       ? 'Settings'
@@ -2419,13 +2479,17 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             ] else
               const Spacer(),
           ] else ...[
-            const Spacer(),
+            if (isWide || (!_mobileToolOpened && _currentIndex < 5))
+              const Spacer(),
             // Mobile Search Button (Home & Profile only)
             if (!isWide)
               IconButton(
                 padding: const EdgeInsets.all(6),
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 visualDensity: VisualDensity.compact,
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: _showMobileSearchDialog,
                 icon: Icon(
                   Icons.search_rounded,
@@ -2444,8 +2508,15 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                 final unreadCount = notifProvider?.unreadCount ?? 0;
                 return IconButton(
                   padding: !isWide ? const EdgeInsets.all(6) : null,
-                  constraints: !isWide ? const BoxConstraints(minWidth: 32, minHeight: 32) : null,
+                  constraints: !isWide
+                      ? const BoxConstraints(minWidth: 32, minHeight: 32)
+                      : null,
                   visualDensity: !isWide ? VisualDensity.compact : null,
+                  style: !isWide
+                      ? IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        )
+                      : null,
                   onPressed: _showNotificationsPanel,
                   icon: Badge(
                     isLabelVisible: unreadCount > 0,
@@ -3141,155 +3212,166 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   Widget _buildMobileProfileView(bool isDark) {
     final authProvider = _getAuthProvider(listen: true);
     final user = authProvider?.user;
+    const yellowPrimary = Color(0xFFFACC15);
+    const yellowDeep = Color(0xFFEAB308);
+    const yellowText = Color(0xFF0F172A);
+    const yellowSubtext = Color(0xFF475569);
+    const yellowAccentIcon = Color(0xFFB45309);
+    const yellowAccentBg = Color(0xFFFEF9C3);
 
     return _wrapWithBlinkReload(
       scrollChild: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
+        padding: const EdgeInsets.only(bottom: 96),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF131A2B) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ─── Yellow Profile Header (Edge-to-Edge) ─────────────────────
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                MediaQuery.paddingOf(context).top + 8,
+                16,
+                26,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [yellowPrimary, yellowDeep],
                 ),
-              ],
-            ),
-            child: Column(
-              children: [
-                UserAvatar(user: user, radius: 34, fontSize: 22),
-                const SizedBox(height: 12),
-                Text(
-                  user?.displayName ?? 'Guest User',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(32),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: yellowDeep.withValues(alpha: isDark ? 0.25 : 0.22),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  user?.email ?? 'Sign in to sync your tools & account',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF64748B),
+                ],
+              ),
+              child: Column(
+                children: [
+                  // Top bar with Settings gear
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.settings_outlined,
+                          color: yellowText,
+                          size: 24,
+                        ),
+                        tooltip: 'Settings',
+                        onPressed: () => _switchTab(5),
+                      ),
+                      const SizedBox(width: 40),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+
+                  // Avatar
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        width: 2.5,
                       ),
                     ),
-                    onPressed: () {
-                      if (user != null) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ManageAccountScreen(),
-                          ),
-                        );
-                      } else {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const SignInScreen(),
-                          ),
-                        );
-                      }
-                    },
-                    child: Text(
-                      user != null ? 'Manage your Account' : 'Sign In',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    child: UserAvatar(user: user, radius: 40, fontSize: 24),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Material(
-            color: isDark ? const Color(0xFF131A2B) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.swap_horiz_rounded),
-                  title: const Text('Switch another account'),
-                  trailing: Icon(
-                    _isSwitchAccountExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                  ),
-                  onTap: () {
-                    setState(() {
-                      _isSwitchAccountExpanded = !_isSwitchAccountExpanded;
-                      if (_isSwitchAccountExpanded) {
-                        _savedAccountsFuture =
-                            TokenService.getSavedAccountsFromRegistry();
-                      }
-                    });
-                  },
-                ),
-                if (_isSwitchAccountExpanded)
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _savedAccountsFuture ??
-                        TokenService.getSavedAccountsFromRegistry(),
-                    builder: (context, snapshot) {
-                      final accounts = snapshot.data ?? [];
-                      final currentEmail =
-                          user?.email.trim().toLowerCase() ?? '';
+                  const SizedBox(height: 14),
 
-                      if (accounts.isEmpty) {
-                        return Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          color: isDark
-                              ? const Color(0xFF0F172A).withValues(alpha: 0.45)
-                              : const Color(0xFFF8FAFC),
-                          child: Text(
-                            'No other accounts added yet',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF64748B),
+                  // Name + Account Switcher Toggle
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() {
+                        _isSwitchAccountExpanded = !_isSwitchAccountExpanded;
+                        if (_isSwitchAccountExpanded) {
+                          _savedAccountsFuture =
+                              _loadSavedAccountsWithAvatars();
+                        }
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user?.displayName ?? 'Guest User',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: yellowText,
+                              ),
                             ),
                           ),
-                        );
-                      }
+                          const SizedBox(width: 4),
+                          Icon(
+                            _isSwitchAccountExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            color: yellowText,
+                            size: 22,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
 
-                      return Material(
-                        color: isDark
-                            ? const Color(0xFF0F172A).withValues(alpha: 0.45)
-                            : const Color(0xFFF8FAFC),
-                        child: Column(
+                  // Email
+                  Text(
+                    user?.email ?? 'Sign in to sync your tools & account',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: yellowSubtext,
+                    ),
+                  ),
+
+                  // Expandable Account Switcher inside Yellow Header
+                  if (_isSwitchAccountExpanded) ...[
+                    const SizedBox(height: 16),
+                    Divider(
+                      height: 1,
+                      color: yellowText.withValues(alpha: 0.14),
+                    ),
+                    const SizedBox(height: 12),
+                    FutureBuilder<List<Map<String, dynamic>>>(
+                      future: _savedAccountsFuture ??
+                          _loadSavedAccountsWithAvatars(),
+                      builder: (context, snapshot) {
+                        final accounts = snapshot.data ?? [];
+                        final currentEmail =
+                            user?.email.trim().toLowerCase() ?? '';
+
+                        if (accounts.isEmpty) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'No other accounts added yet',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: yellowText.withValues(alpha: 0.75),
+                              ),
+                            ),
+                          );
+                        }
+
+                        return Column(
                           children: [
                             for (final acc in accounts)
                               Builder(
@@ -3306,150 +3388,301 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                       : (accEmail.isNotEmpty
                                           ? accEmail.split('@').first
                                           : 'Account');
-                                  final initial = displayName
-                                      .substring(0, 1)
-                                      .toUpperCase();
+                                  final accAvatarUrl =
+                                      (acc['avatarUrl']?.toString() ??
+                                              acc['profilePictureUrl']
+                                                  ?.toString() ??
+                                              acc['avatar']?.toString() ??
+                                              '')
+                                          .trim();
+                                  final accUser = isCurrent && user != null
+                                      ? user
+                                      : UserModel(
+                                          id: 0,
+                                          email: accEmail,
+                                          fullName: displayName,
+                                          profilePictureUrl:
+                                              accAvatarUrl.isNotEmpty
+                                                  ? accAvatarUrl
+                                                  : null,
+                                        );
 
-                                  return ListTile(
-                                    dense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 2,
-                                    ),
-                                    leading: CircleAvatar(
-                                      radius: 15,
-                                      backgroundColor: isCurrent
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFF64748B),
-                                      child: Text(
-                                        initial,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: isCurrent
+                                          ? null
+                                          : () => _switchToSavedAccount(
+                                                acc,
+                                                authProvider,
+                                              ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: isCurrent ? 0.55 : 0.30,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                              alpha: isCurrent ? 0.85 : 0.45,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            UserAvatar(
+                                              user: accUser,
+                                              radius: 17,
+                                              fontSize: 13,
+                                              backgroundColor: isCurrent
+                                                  ? yellowText
+                                                  : yellowText.withValues(
+                                                      alpha: 0.65,
+                                                    ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    displayName,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: yellowText,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    accEmail,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: yellowSubtext,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            if (isCurrent)
+                                              const Icon(
+                                                Icons.check_circle_rounded,
+                                                color: yellowText,
+                                                size: 20,
+                                              )
+                                            else
+                                              const Icon(
+                                                Icons.chevron_right_rounded,
+                                                color: yellowText,
+                                                size: 20,
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     ),
-                                    title: Text(
-                                      displayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      accEmail,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: isDark
-                                            ? const Color(0xFF94A3B8)
-                                            : const Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    trailing: isCurrent
-                                        ? Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFDCFCE7),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: const Text(
-                                              'Active',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF15803D),
-                                              ),
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.arrow_forward_ios_rounded,
-                                            size: 14,
-                                          ),
-                                    onTap: isCurrent
-                                        ? null
-                                        : () => _switchToSavedAccount(
-                                              acc,
-                                              authProvider,
-                                            ),
                                   );
                                 },
                               ),
                           ],
-                        ),
-                      );
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // ─── Action Cards ──────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildProfileActionCard(
+                    isDark: isDark,
+                    icon: user != null
+                        ? Icons.manage_accounts_outlined
+                        : Icons.login_rounded,
+                    iconColor: yellowAccentIcon,
+                    iconBg: isDark
+                        ? yellowPrimary.withValues(alpha: 0.16)
+                        : yellowAccentBg,
+                    title: user != null ? 'Manage Account' : 'Sign In',
+                    onTap: () {
+                      if (user != null) {
+                        final email = user.email;
+                        final name = user.displayName;
+                        final avatar = user.profilePictureUrl;
+                        final accountType = user.accountType;
+
+                        try {
+                          final authStorage =
+                              authProvider?.authStorage ?? AuthStorage();
+                          authStorage.getToken().then((token) {
+                            if (token != null && token.isNotEmpty) {
+                              TokenService.syncWithAuth(
+                                token: token,
+                                email: email,
+                                name: name,
+                                avatarUrl: avatar,
+                              );
+                            }
+                          }).catchError((_) {});
+                        } catch (_) {}
+
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ManageAccountScreen(
+                              initialEmail: email,
+                              initialName: name,
+                              initialAvatarUrl: avatar,
+                              initialAccountType: accountType,
+                            ),
+                          ),
+                        );
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const SignInScreen(),
+                          ),
+                        );
+                      }
                     },
                   ),
-                Divider(
-                  height: 1,
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.person_add_outlined),
-                  title: const Text('Add another account'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _handleAddAnotherAccount(authProvider),
-                ),
-                Divider(
-                  height: 1,
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.settings_outlined),
-                  title: const Text('Settings'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _switchTab(5),
-                ),
-                Divider(
-                  height: 1,
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.help_outline_rounded),
-                  title: const Text('Help & Support'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _switchTab(6),
-                ),
-                if (user != null) ...[
-                  Divider(
-                    height: 1,
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                  const SizedBox(height: 12),
+
+                  _buildProfileActionCard(
+                    isDark: isDark,
+                    icon: Icons.person_add_outlined,
+                    iconColor: yellowAccentIcon,
+                    iconBg: isDark
+                        ? yellowPrimary.withValues(alpha: 0.16)
+                        : yellowAccentBg,
+                    title: 'Add another account',
+                    onTap: () => _handleAddAnotherAccount(authProvider),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.person_remove_outlined),
-                    title: const Text('Sign out of this account'),
-                    onTap: () => _signOutCurrentAccountOnly(authProvider),
-                  ),
-                  Divider(
-                    height: 1,
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
-                    title: const Text(
-                      'Sign out of all accounts',
-                      style: TextStyle(color: Color(0xFFEF4444)),
+
+                  if (user != null) ...[
+                    const SizedBox(height: 12),
+                    _buildProfileActionCard(
+                      isDark: isDark,
+                      icon: Icons.logout_rounded,
+                      iconColor: const Color(0xFFD97706),
+                      iconBg: isDark
+                          ? const Color(0xFFD97706).withValues(alpha: 0.18)
+                          : const Color(0xFFFEF3C7),
+                      title: 'Sign out of this account',
+                      titleColor: const Color(0xFFD97706),
+                      trailingColor: const Color(0xFFD97706),
+                      onTap: () => _signOutCurrentAccountOnly(authProvider),
                     ),
-                    onTap: () => _signOutAllAccounts(authProvider),
-                  ),
+                    const SizedBox(height: 12),
+                    _buildProfileActionCard(
+                      isDark: isDark,
+                      icon: Icons.power_settings_new_rounded,
+                      iconColor: const Color(0xFFEF4444),
+                      iconBg: isDark
+                          ? const Color(0xFFEF4444).withValues(alpha: 0.18)
+                          : const Color(0xFFFEE2E2),
+                      title: 'Sign out of all accounts',
+                      titleColor: const Color(0xFFEF4444),
+                      trailingColor: const Color(0xFFEF4444),
+                      onTap: () => _signOutAllAccounts(authProvider),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
+    );
+  }
+
+  Widget _buildProfileActionCard({
+    required bool isDark,
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
+    required String title,
+    Color? titleColor,
+    Color? trailingColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: isDark ? const Color(0xFF131A2B) : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 0,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: titleColor ??
+                        (isDark ? Colors.white : const Color(0xFF0F172A)),
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: trailingColor ??
+                    (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
+                size: 20,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

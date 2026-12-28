@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -32,9 +33,19 @@ class NeumorphicTheme {
   static const Color darkText = Color(0xFFF1F5F9); // Slate 100
   static const Color darkAccent = Color(0xFF60A5FA); // Bright Premium Blue
 
+  /// Unifies mobile OS behavior by matching iOS to Android, while leaving
+  /// Android and Desktop OS platforms untouched.
+  static TargetPlatform? get _unifiedPlatform {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return TargetPlatform.android;
+    }
+    return null;
+  }
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      platform: _unifiedPlatform,
       brightness: Brightness.light,
       scaffoldBackgroundColor: lightBg,
       primaryColor: lightAccent,
@@ -72,6 +83,7 @@ class NeumorphicTheme {
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
+      platform: _unifiedPlatform,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: darkBg,
       primaryColor: darkAccent,

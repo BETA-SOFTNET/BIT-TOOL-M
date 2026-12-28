@@ -98,11 +98,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       icon: Icons.people_outline_rounded,
       selectedIcon: Icons.people_outline_rounded,
     ),
-    _TabItem(
-      title: 'Account storage',
-      icon: Icons.inventory_2_outlined,
-      selectedIcon: Icons.inventory_2_outlined,
-    ),
   ];
 
   String? _currentActiveEmail;
@@ -247,13 +242,17 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
           return Dialog(
             backgroundColor: surfaceColor,
             elevation: 12,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(color: borderColor, width: 1),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -262,12 +261,14 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Change Password',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF202124),
+                        Expanded(
+                          child: Text(
+                            'Change Password',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white : const Color(0xFF202124),
+                            ),
                           ),
                         ),
                         IconButton(
@@ -333,15 +334,19 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       ),
                     ],
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cancel'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
                           onPressed: isSubmitting
                               ? null
                               : () async {
@@ -391,7 +396,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                 )
                               : const Text('Update Password'),
                         ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -524,15 +530,16 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                               size: 24,
                             ),
                             const SizedBox(width: 10),
-                            Text(
-                              'Set Up 2-Step Verification',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF202124),
+                            Expanded(
+                              child: Text(
+                                'Set Up 2-Step Verification',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? Colors.white : const Color(0xFF202124),
+                                ),
                               ),
                             ),
-                            const Spacer(),
                             IconButton(
                               icon: const Icon(Icons.close_rounded, size: 20),
                               onPressed: () => Navigator.pop(dialogCtx),
@@ -952,15 +959,19 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cancel'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
                           onPressed: isSubmitting
                               ? null
                               : () async {
@@ -1024,6 +1035,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                               : const Text('Create Mailbox'),
                         ),
                       ],
+                    ),
                     ),
                   ],
                 ),
@@ -2180,20 +2192,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         ],
       ),
       actionLabel: 'Manage storage',
-      onAction: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => MacOsStoragePage(
-              initialEmail: account.email,
-              initialName: account.name,
-              initialAvatarUrl: account.avatarUrl,
-              onBack: () => Navigator.pop(context),
-              backButtonTooltip: 'Back to Account',
-            ),
-          ),
-        );
-      },
+      onAction: () {},
     );
 
     return Column(
@@ -3115,7 +3114,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                     Builder(
                                       builder: (context) {
                                         final is2Fa = ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
-                                        return Row(
+                                        return Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
                                           children: [
                                             Text(
                                               '2-Step Verification',
@@ -3127,7 +3130,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                                     : const Color(0xFF202124),
                                               ),
                                             ),
-                                            const SizedBox(width: 8),
                                             Container(
                                               padding: const EdgeInsets.symmetric(
                                                 horizontal: 8,

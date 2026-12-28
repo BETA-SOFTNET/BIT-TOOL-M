@@ -739,7 +739,7 @@ class _NotesScreenState extends State<NotesScreen> {
                     ),
                   const SizedBox(height: 16),
 
-                  // Bottom Action Bar: Palette + Checklist + Cancel + Save Note
+                  // Bottom Action Bar: Palette + Cancel + Save Note
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isNarrow = constraints.maxWidth < 420;
@@ -770,97 +770,6 @@ class _NotesScreenState extends State<NotesScreen> {
                                     color: isDark
                                         ? const Color(0xFFCBD5E1)
                                         : const Color(0xFF475569),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: isVeryNarrow ? 2 : 4),
-                              InkWell(
-                                onTap: _toggleChecklistMode,
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: EdgeInsets.all(isVeryNarrow ? 4 : 6),
-                                  decoration: BoxDecoration(
-                                    color: _isChecklistMode
-                                        ? const Color(0xFF2563EB)
-                                              .withValues(alpha: 0.14)
-                                        : Colors.transparent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.check_box_outlined,
-                                    size: 19,
-                                    color: _isChecklistMode
-                                        ? const Color(0xFF2563EB)
-                                        : (isDark
-                                              ? const Color(0xFFCBD5E1)
-                                              : const Color(0xFF475569)),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: isVeryNarrow ? 2 : 4),
-                              PopupMenuButton<String>(
-                                initialValue: _inlineCategory,
-                                tooltip: 'Select App',
-                                onSelected: (val) {
-                                  setState(() => _inlineCategory = val);
-                                },
-                                itemBuilder: (context) => [
-                                  for (final app in const [
-                                    'Bit tool',
-                                    'Cliks',
-                                    'BNX Mail',
-                                    'Cliks Business',
-                                  ])
-                                    PopupMenuItem<String>(
-                                      value: app,
-                                      child: Text(
-                                        app,
-                                        style: TextStyle(
-                                          fontWeight: _inlineCategory == app
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: isVeryNarrow ? 6 : 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? const Color(0xFF0F172A)
-                                        : const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: isDark
-                                          ? const Color(0xFF334155)
-                                          : const Color(0xFFE2E8F0),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        _inlineCategory,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark
-                                              ? const Color(0xFFE2E8F0)
-                                              : const Color(0xFF334155),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Icon(
-                                        Icons.arrow_drop_down_rounded,
-                                        size: 16,
-                                        color: isDark
-                                            ? const Color(0xFF94A3B8)
-                                            : const Color(0xFF64748B),
-                                      ),
-                                    ],
                                   ),
                                 ),
                               ),
