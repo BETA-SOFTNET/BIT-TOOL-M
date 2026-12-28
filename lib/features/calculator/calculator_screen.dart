@@ -2094,6 +2094,22 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    IconButton(
+                      onPressed: () {
+                        setState(() => _subMode = CalculatorSubMode.standard);
+                        calc.setMode(CalcMode.gst);
+                      },
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      tooltip: 'Back to Standard Calculator',
+                      padding: const EdgeInsets.all(4),
+                      constraints: const BoxConstraints(
+                        minWidth: 28,
+                        minHeight: 28,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                    const SizedBox(width: 4),
                     Container(
                       width: 22,
                       height: 22,

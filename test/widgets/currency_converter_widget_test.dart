@@ -54,7 +54,7 @@ void main() {
 
       // Verify Title & Subtitle
       expect(find.text('LIVE CURRENCY CONVERTER'), findsOneWidget);
-      expect(find.textContaining('Real-time reference exchange rates'), findsOneWidget);
+      expect(find.text('Live exchange rates'), findsOneWidget);
 
       // Verify Left & Right currency codes displayed
       expect(find.text('USD'), findsWidgets);
@@ -69,7 +69,7 @@ void main() {
       expect(find.textContaining('1 USD = 96.6400 INR'), findsOneWidget);
       expect(find.textContaining('Effective: 2026-10-10'), findsOneWidget);
       expect(find.textContaining('Refreshed:'), findsOneWidget);
-      expect(find.textContaining('Reference rates provided by Frankfurter API'), findsOneWidget);
+      expect(find.textContaining('Reference rates provided by Frankfurter API'), findsNothing);
     });
 
     testWidgets('Typing in left amount updates right side immediately', (tester) async {

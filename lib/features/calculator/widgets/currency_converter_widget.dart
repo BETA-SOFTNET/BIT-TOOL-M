@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../../../core/models/calculator_models.dart';
 import '../../../core/models/currency_models.dart';
 import '../../../core/providers/calculator_provider.dart';
 import '../../../core/providers/currency_converter_provider.dart';
@@ -64,17 +64,6 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
       offset: amountStr.length,
     );
     provider.updateQuoteAmount(amountStr);
-  }
-
-  Future<void> _openAttributionUrl() async {
-    final uri = Uri.parse('https://frankfurter.dev/');
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {
-      // Ignored if browser cannot be launched
-    }
   }
 
   void _showCurrencyPicker({
@@ -271,7 +260,6 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = Theme.of(context).colorScheme.primary;
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
@@ -294,6 +282,22 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                   Expanded(
                     child: Row(
                       children: [
+                        if (calcProvider != null) ...[
+                          IconButton(
+                            onPressed: () =>
+                                calcProvider.setMode(CalcMode.gst),
+                            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                            tooltip: 'Back to Standard Calculator',
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            color: textColor,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
@@ -324,7 +328,7 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                               ),
                               const SizedBox(height: 1),
                               Text(
-                                'Reference rates (Frankfurter)',
+                                'Live exchange rates',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -672,38 +676,6 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Attribution link
-                    Center(
-                      child: InkWell(
-                        onTap: _openAttributionUrl,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Reference rates provided by Frankfurter API (ECB)',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: primaryColor,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.open_in_new_rounded, size: 10, color: primaryColor),
-                            ],
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ),
