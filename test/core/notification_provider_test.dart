@@ -216,7 +216,7 @@ void main() {
     );
 
     test(
-      'TEST G: HTTP 401 sets error state and calls authProvider.signOut()',
+      'TEST G: HTTP 401 sets non-destructive error state without wiping session or signing out',
       () async {
         await storage.saveToken('EXPIRED_TOKEN');
 
@@ -254,8 +254,9 @@ void main() {
         expect(provider.status, NotificationStatus.error);
         expect(provider.hasError, isTrue);
         expect(provider.errorMessage, contains('Token expired'));
-        // AuthProvider was notified of expiration
-        expect(authProvider.isAuthenticated, isFalse);
+        // Session and token remain intact on feature-level 401
+        expect(authProvider.isAuthenticated, isTrue);
+        expect(await storage.hasToken(), isTrue);
       },
     );
 

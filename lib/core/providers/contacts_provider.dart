@@ -271,8 +271,6 @@ class ContactsProvider extends ChangeNotifier {
       if (requestId != _activeRequestId || _currentUserId != expectedUserId) return;
       _status = ContactsStatus.error;
       _errorMessage = e.message;
-      _contacts = [];
-      await _authProvider?.signOut();
     } on ForbiddenException catch (e) {
       if (requestId != _activeRequestId || _currentUserId != expectedUserId) return;
       _status = ContactsStatus.error;

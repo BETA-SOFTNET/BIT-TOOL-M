@@ -119,11 +119,14 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.authenticated;
       _errorMessage = null;
     } on UnauthorizedException catch (e) {
-      // 401: Token invalid or expired. Clear token and user state without infinite retries.
-      await _authStorage.removeToken();
-      _user = null;
-      _status = AuthStatus.tokenExpired;
-      _errorMessage = e.message;
+      // Do NOT wipe stored tokens on transient/feature 401; preserve session for retry.
+      if (_user != null) {
+        _status = AuthStatus.authenticated;
+        _errorMessage = null;
+      } else {
+        _status = AuthStatus.authenticationError;
+        _errorMessage = e.message;
+      }
     } on ForbiddenException catch (e) {
       // 403: Preserve token, display permission error
       _status = AuthStatus.authenticationError;

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'api_exception.dart';
 import 'token_service.dart';
 import 'package:http_parser/http_parser.dart';
+import '../../../../core/auth/token_refresh_coordinator.dart';
 
 /// Central HTTP client for all BNX Mail API calls.
 ///
@@ -76,34 +77,8 @@ class ApiClient {
   // ── Token refresh ───────────────────────────────────────────────────────
 
   static Future<bool> _tryRefresh() async {
-    final refresh = await TokenService.getRefreshToken();
-    if (refresh == null || refresh.isEmpty) return false;
-    try {
-      final r = await http
-          .post(
-            Uri.parse('$_base/api/auth/refresh'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: json.encode({'refreshToken': refresh}),
-          )
-          .timeout(_timeout);
-      if (r.statusCode == 200) {
-        final body = _parseBody(r);
-        final data = body['data'] as Map<String, dynamic>? ?? body;
-        final newAccess = data['accessToken']?.toString() ?? '';
-        final newRefresh = data['refreshToken']?.toString() ?? refresh;
-        if (newAccess.isNotEmpty) {
-          await TokenService.saveTokens(
-            accessToken: newAccess,
-            refreshToken: newRefresh,
-          );
-          return true;
-        }
-      }
-    } catch (_) {}
-    return false;
+    final result = await TokenRefreshCoordinator.instance.refresh();
+    return result.isRefreshed;
   }
 
   // ── Public API methods ──────────────────────────────────────────────────
@@ -158,11 +133,10 @@ class ApiClient {
           );
         }
       } else {
-        print('[API ERROR] Token refresh failed. Clearing tokens.');
-        await TokenService.clearAll();
+        print('[API ERROR] Token refresh failed (preserving session for retry).');
         throw const ApiException(
           statusCode: 401,
-          message: 'Session expired. Please log in again.',
+          message: 'Session expired. Please retry.',
         );
       }
     }
@@ -225,11 +199,10 @@ class ApiClient {
           );
         }
       } else {
-        print('[API ERROR] Token refresh failed. Clearing tokens.');
-        await TokenService.clearAll();
+        print('[API ERROR] Token refresh failed (preserving session for retry).');
         throw const ApiException(
           statusCode: 401,
-          message: 'Session expired. Please log in again.',
+          message: 'Session expired. Please retry.',
         );
       }
     }
@@ -283,8 +256,7 @@ class ApiClient {
           '[API RESPONSE RETRY] PUT $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
         );
       } else {
-        print('[API ERROR] Token refresh failed. Clearing tokens.');
-        await TokenService.clearAll();
+        print('[API ERROR] Token refresh failed (preserving session for retry).');
         throw const ApiException(statusCode: 401, message: 'Session expired.');
       }
     }
@@ -336,8 +308,7 @@ class ApiClient {
           '[API RESPONSE RETRY] PATCH $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
         );
       } else {
-        print('[API ERROR] Token refresh failed. Clearing tokens.');
-        await TokenService.clearAll();
+        print('[API ERROR] Token refresh failed (preserving session for retry).');
         throw const ApiException(statusCode: 401, message: 'Session expired.');
       }
     }
@@ -385,8 +356,7 @@ class ApiClient {
           '[API RESPONSE RETRY] DELETE $uri | Status: ${r.statusCode} | Body: ${r.body.length > 300 ? "${r.body.substring(0, 300)}..." : r.body}',
         );
       } else {
-        print('[API ERROR] Token refresh failed. Clearing tokens.');
-        await TokenService.clearAll();
+        print('[API ERROR] Token refresh failed (preserving session for retry).');
         throw const ApiException(statusCode: 401, message: 'Session expired.');
       }
     }

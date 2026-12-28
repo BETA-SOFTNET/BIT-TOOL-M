@@ -1,3 +1,4 @@
+import '../../features/manage_account/core/network/token_service.dart';
 import '../api/api_client.dart';
 import '../api/api_config.dart';
 import '../api/api_exceptions.dart';
@@ -86,11 +87,13 @@ class UserApiService {
 
     final data = rawResponse['data'];
     String? token;
+    String? refreshToken;
     if (data is Map<String, dynamic>) {
       token =
           data['token']?.toString() ??
           data['accessToken']?.toString() ??
           data['jwt']?.toString();
+      refreshToken = data['refreshToken']?.toString();
     } else if (data is String) {
       token = data;
     }
@@ -102,6 +105,14 @@ class UserApiService {
     }
 
     await _authStorage.saveToken(token.trim());
+    if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+      try {
+        await TokenService.saveTokens(
+          accessToken: token.trim(),
+          refreshToken: refreshToken.trim(),
+        );
+      } catch (_) {}
+    }
 
     return getCurrentUser();
   }

@@ -154,10 +154,10 @@ void main() {
 
         await authProvider.initializeAuth(autoLogin: true);
 
-        expect(authProvider.status, AuthStatus.tokenExpired);
+        expect(authProvider.status, AuthStatus.authenticationError);
         expect(authProvider.isAuthenticated, false);
         expect(authProvider.user, isNull);
-        expect(await storage.hasToken(), false); // Token must be cleared!
+        expect(await storage.hasToken(), true); // Token preserved on transient 401!
         expect(callCount, 1); // No infinite retry loop!
       },
     );

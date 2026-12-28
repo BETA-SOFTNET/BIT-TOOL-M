@@ -38,6 +38,8 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Periodic timer that polls notifications every 10 seconds while signed in.
   Timer? _pollingTimer;
+  int _consecutiveErrors = 0;
+  int _ticksSinceLastPoll = 0;
 
   NotificationProvider({
     NotificationApiService? apiService,
@@ -94,18 +96,31 @@ class NotificationProvider extends ChangeNotifier {
       clear();
       _currentUserId = newUserId;
       fetchNotifications();
+      _startPolling();
+    } else if (_pollingTimer == null || !_pollingTimer!.isActive) {
+      _startPolling();
     }
-    _startPolling();
   }
 
   void _startPolling() {
     _pollingTimer?.cancel();
+    _ticksSinceLastPoll = 0;
     _pollingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       final auth = _authProvider;
       if (auth == null || !auth.isAuthenticated) {
         _stopPolling();
         return;
       }
+      if (_pendingFetch != null) return;
+      if (_consecutiveErrors > 0) {
+        _ticksSinceLastPoll++;
+        final requiredTicks =
+            (_consecutiveErrors > 3 ? 3 : _consecutiveErrors) + 1;
+        if (_ticksSinceLastPoll < requiredTicks) {
+          return;
+        }
+      }
+      _ticksSinceLastPoll = 0;
       fetchNotifications(forceRefresh: true);
     });
   }
@@ -123,7 +138,7 @@ class NotificationProvider extends ChangeNotifier {
   ///
   /// If [forceRefresh] is true, preserves existing items while fetching in the background.
   Future<void> fetchNotifications({bool forceRefresh = false}) {
-    if (_pendingFetch != null && !forceRefresh) {
+    if (_pendingFetch != null) {
       return _pendingFetch!;
     }
 
@@ -181,6 +196,8 @@ class NotificationProvider extends ChangeNotifier {
       _notifications = items;
       _status = NotificationStatus.loaded;
       _errorMessage = null;
+      _consecutiveErrors = 0;
+      _ticksSinceLastPoll = 0;
       if (kDebugMode) {
         debugPrint(
           '[NotificationProvider] State updated to loaded with ${items.length} notifications ($unreadCount unread).',
@@ -190,11 +207,10 @@ class NotificationProvider extends ChangeNotifier {
       if (requestId != _activeRequestId || _currentUserId != expectedUserId) {
         return;
       }
+      _consecutiveErrors++;
       _status = NotificationStatus.error;
       _errorMessage = e.message;
-      _notifications = [];
-      // Trigger token expiration handling in auth provider if available
-      await _authProvider?.signOut();
+      // Do NOT wipe tokens or sign out on feature-level 401; preserve session for retry.
     } on ForbiddenException catch (e) {
       if (requestId != _activeRequestId || _currentUserId != expectedUserId) {
         return;
@@ -283,7 +299,6 @@ class NotificationProvider extends ChangeNotifier {
       return false;
     } on UnauthorizedException catch (e) {
       _errorMessage = e.message;
-      await _authProvider?.signOut();
       return false;
     } catch (e) {
       if (kDebugMode) {
@@ -331,7 +346,6 @@ class NotificationProvider extends ChangeNotifier {
       return false;
     } on UnauthorizedException catch (e) {
       _errorMessage = e.message;
-      await _authProvider?.signOut();
       return false;
     } catch (e) {
       if (kDebugMode) {

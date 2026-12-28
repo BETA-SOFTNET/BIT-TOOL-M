@@ -3,63 +3,38 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../auth/token_refresh_coordinator.dart';
 import 'api_config.dart';
 import 'api_exceptions.dart';
 
 /// Centralized HTTP client for making API requests with sanitized logging,
-/// authorization injection, timeouts, and typed exception mapping.
+/// authorization injection, timeouts, single-flight 401 silent refresh + retry,
+/// and typed exception mapping.
 class ApiClient {
   final http.Client _client;
+  final TokenRefreshCoordinator _refreshCoordinator;
+  final Future<void> Function()? onSessionRevoked;
 
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ApiClient({
+    http.Client? client,
+    TokenRefreshCoordinator? refreshCoordinator,
+    this.onSessionRevoked,
+  })  : _client = client ?? http.Client(),
+        _refreshCoordinator =
+            refreshCoordinator ?? TokenRefreshCoordinator.instance;
 
   /// Executes an authenticated or unauthenticated GET request.
   Future<dynamic> get(
     Uri uri, {
     String? token,
     Map<String, String>? extraHeaders,
-  }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-
-    if (token != null && token.trim().isNotEmpty) {
-      headers['Authorization'] = 'Bearer ${token.trim()}';
-    }
-
-    if (extraHeaders != null) {
-      headers.addAll(extraHeaders);
-    }
-
-    _logRequest('GET', uri, headers);
-
-    final stopwatch = Stopwatch()..start();
-    try {
-      final response = await _client
-          .get(uri, headers: headers)
-          .timeout(ApiConfig.requestTimeout);
-      stopwatch.stop();
-
-      _logResponse('GET', uri, response, stopwatch.elapsedMilliseconds);
-      return _handleResponse(response);
-    } on TimeoutException {
-      throw const RequestTimeoutException();
-    } on http.ClientException {
-      throw const NetworkException();
-    } on FormatException catch (e) {
-      throw InvalidResponseException('Malformed JSON response: ${e.message}');
-    } catch (e) {
-      // Check for OS-level socket/network exception on non-web
-      if (e.toString().contains('SocketException') ||
-          e.toString().contains('Failed host lookup') ||
-          e.toString().contains('Connection refused') ||
-          e.toString().contains('Network is unreachable')) {
-        throw const NetworkException();
-      }
-      if (e is ApiException) rethrow;
-      throw ApiException(e.toString());
-    }
+  }) {
+    return _sendWithRefresh(
+      method: 'GET',
+      uri: uri,
+      token: token,
+      extraHeaders: extraHeaders,
+    );
   }
 
   /// Executes an authenticated or unauthenticated POST request.
@@ -68,51 +43,14 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? token,
     Map<String, String>? extraHeaders,
-  }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-
-    if (token != null && token.trim().isNotEmpty) {
-      headers['Authorization'] = 'Bearer ${token.trim()}';
-    }
-
-    if (extraHeaders != null) {
-      headers.addAll(extraHeaders);
-    }
-
-    _logRequest('POST', uri, headers);
-
-    final stopwatch = Stopwatch()..start();
-    try {
-      final response = await _client
-          .post(
-            uri,
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConfig.requestTimeout);
-      stopwatch.stop();
-
-      _logResponse('POST', uri, response, stopwatch.elapsedMilliseconds);
-      return _handleResponse(response);
-    } on TimeoutException {
-      throw const RequestTimeoutException();
-    } on http.ClientException {
-      throw const NetworkException();
-    } on FormatException catch (e) {
-      throw InvalidResponseException('Malformed JSON response: ${e.message}');
-    } catch (e) {
-      if (e.toString().contains('SocketException') ||
-          e.toString().contains('Failed host lookup') ||
-          e.toString().contains('Connection refused') ||
-          e.toString().contains('Network is unreachable')) {
-        throw const NetworkException();
-      }
-      if (e is ApiException) rethrow;
-      throw ApiException(e.toString());
-    }
+  }) {
+    return _sendWithRefresh(
+      method: 'POST',
+      uri: uri,
+      body: body,
+      token: token,
+      extraHeaders: extraHeaders,
+    );
   }
 
   /// Executes an authenticated or unauthenticated PUT request.
@@ -121,51 +59,14 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? token,
     Map<String, String>? extraHeaders,
-  }) async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-
-    if (token != null && token.trim().isNotEmpty) {
-      headers['Authorization'] = 'Bearer ${token.trim()}';
-    }
-
-    if (extraHeaders != null) {
-      headers.addAll(extraHeaders);
-    }
-
-    _logRequest('PUT', uri, headers);
-
-    final stopwatch = Stopwatch()..start();
-    try {
-      final response = await _client
-          .put(
-            uri,
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConfig.requestTimeout);
-      stopwatch.stop();
-
-      _logResponse('PUT', uri, response, stopwatch.elapsedMilliseconds);
-      return _handleResponse(response);
-    } on TimeoutException {
-      throw const RequestTimeoutException();
-    } on http.ClientException {
-      throw const NetworkException();
-    } on FormatException catch (e) {
-      throw InvalidResponseException('Malformed JSON response: ${e.message}');
-    } catch (e) {
-      if (e.toString().contains('SocketException') ||
-          e.toString().contains('Failed host lookup') ||
-          e.toString().contains('Connection refused') ||
-          e.toString().contains('Network is unreachable')) {
-        throw const NetworkException();
-      }
-      if (e is ApiException) rethrow;
-      throw ApiException(e.toString());
-    }
+  }) {
+    return _sendWithRefresh(
+      method: 'PUT',
+      uri: uri,
+      body: body,
+      token: token,
+      extraHeaders: extraHeaders,
+    );
   }
 
   /// Executes an authenticated or unauthenticated DELETE request.
@@ -174,34 +75,127 @@ class ApiClient {
     Map<String, dynamic>? body,
     String? token,
     Map<String, String>? extraHeaders,
+  }) {
+    return _sendWithRefresh(
+      method: 'DELETE',
+      uri: uri,
+      body: body,
+      token: token,
+      extraHeaders: extraHeaders,
+    );
+  }
+
+  Future<dynamic> _sendWithRefresh({
+    required String method,
+    required Uri uri,
+    Map<String, dynamic>? body,
+    String? token,
+    Map<String, String>? extraHeaders,
+    bool hasRetried = false,
   }) async {
+    String? effectiveToken = token?.trim();
+
+    // Proactive expiry guard: refresh before sending if JWT `exp` is expired/expiring.
+    if (!hasRetried &&
+        effectiveToken != null &&
+        effectiveToken.isNotEmpty &&
+        TokenRefreshCoordinator.isTokenExpiringSoon(effectiveToken)) {
+      final proactive = await _refreshCoordinator.refresh();
+      if (proactive.isRefreshed &&
+          proactive.accessToken != null &&
+          proactive.accessToken!.isNotEmpty) {
+        effectiveToken = proactive.accessToken;
+      } else if (proactive.isRevoked) {
+        if (onSessionRevoked != null) {
+          await onSessionRevoked!();
+        }
+        throw UnauthorizedException(
+          proactive.errorMessage ?? 'Session revoked. Please sign in again.',
+        );
+      }
+    }
+
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
 
-    if (token != null && token.trim().isNotEmpty) {
-      headers['Authorization'] = 'Bearer ${token.trim()}';
+    if (effectiveToken != null && effectiveToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $effectiveToken';
     }
 
     if (extraHeaders != null) {
       headers.addAll(extraHeaders);
     }
 
-    _logRequest('DELETE', uri, headers);
+    _logRequest(method, uri, headers);
 
     final stopwatch = Stopwatch()..start();
     try {
-      final response = await _client
-          .delete(
-            uri,
-            headers: headers,
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(ApiConfig.requestTimeout);
+      final encodedBody = body != null ? jsonEncode(body) : null;
+      final http.Response response;
+      switch (method) {
+        case 'GET':
+          response = await _client
+              .get(uri, headers: headers)
+              .timeout(ApiConfig.requestTimeout);
+        case 'POST':
+          response = await _client
+              .post(uri, headers: headers, body: encodedBody)
+              .timeout(ApiConfig.requestTimeout);
+        case 'PUT':
+          response = await _client
+              .put(uri, headers: headers, body: encodedBody)
+              .timeout(ApiConfig.requestTimeout);
+        case 'DELETE':
+          response = await _client
+              .delete(uri, headers: headers, body: encodedBody)
+              .timeout(ApiConfig.requestTimeout);
+        default:
+          throw ApiException('Unsupported HTTP method: $method');
+      }
       stopwatch.stop();
 
-      _logResponse('DELETE', uri, response, stopwatch.elapsedMilliseconds);
+      _logResponse(method, uri, response, stopwatch.elapsedMilliseconds);
+
+      // Single-flight silent refresh on 401 + 1x per-request retry guard.
+      if (response.statusCode == 401 &&
+          !hasRetried &&
+          effectiveToken != null &&
+          effectiveToken.isNotEmpty) {
+        final refreshResult = await _refreshCoordinator.refresh();
+        if (refreshResult.isRefreshed &&
+            refreshResult.accessToken != null &&
+            refreshResult.accessToken!.isNotEmpty) {
+          return await _sendWithRefresh(
+            method: method,
+            uri: uri,
+            body: body,
+            token: refreshResult.accessToken,
+            extraHeaders: extraHeaders,
+            hasRetried: true,
+          );
+        }
+        if (refreshResult.isRevoked) {
+          if (onSessionRevoked != null) {
+            await onSessionRevoked!();
+          }
+          throw UnauthorizedException(
+            refreshResult.errorMessage ??
+                'Session revoked. Please sign in again.',
+          );
+        }
+        // Transient failure (network/timeout/5xx/no refresh token): keep session alive.
+        if (refreshResult.statusCode != null &&
+            refreshResult.statusCode! >= 500) {
+          throw ServerException(
+            refreshResult.errorMessage ??
+                'Unable to refresh session right now. Please retry.',
+            refreshResult.statusCode!,
+          );
+        }
+      }
+
       return _handleResponse(response);
     } on TimeoutException {
       throw const RequestTimeoutException();
