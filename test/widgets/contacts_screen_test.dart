@@ -345,5 +345,36 @@ void main() {
       expect(find.text('Contact deleted successfully.'), findsOneWidget);
       expect(find.text('Natasha Romanoff'), findsNothing);
     });
+
+    testWidgets(
+      'editing contact with long custom role on mobile does not overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        mockService.mockContacts = [
+          const ContactModel(
+            id: 'role-1',
+            firstName: 'Deepak',
+            lastName: 'Cliks',
+            email: 'deepak@bnxmail.com',
+            phone: '+916374943436',
+            role: 'recording in cliks',
+          ),
+        ];
+        final provider = ContactsProvider(null, mockService, mockAuth);
+
+        await tester.pumpWidget(_wrapWithProviders(contactsProvider: provider));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit Contact'), findsOneWidget);
+        expect(find.text('recording in cliks'), findsWidgets);
+      },
+    );
   });
 }

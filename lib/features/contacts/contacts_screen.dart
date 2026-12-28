@@ -269,6 +269,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                 const SizedBox(height: 8),
                                 DropdownButtonFormField<String>(
                                   initialValue: selectedRole,
+                                  isExpanded: true,
                                   dropdownColor: cardBg,
                                   style: TextStyle(
                                     color: textColor,
@@ -284,6 +285,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                       value: role,
                                       child: Text(
                                         role,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(color: textColor),
                                       ),
                                     );
@@ -304,40 +307,44 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       const SizedBox(height: 28),
 
                       // Actions: Cancel & Create Contact / Save Changes
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 12,
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            TextButton(
+                              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
+                              ),
+                              child: Text(
+                                'Cancel',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: labelColor,
+                                ),
                               ),
                             ),
-                            child: Text(
-                              'Cancel',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: labelColor,
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2563EB),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 13,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                elevation: 0,
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 22,
-                                vertical: 13,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
                             onPressed: isSubmitting
                                 ? null
                                 : () async {
@@ -450,8 +457,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
