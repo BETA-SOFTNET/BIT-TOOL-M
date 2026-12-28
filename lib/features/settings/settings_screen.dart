@@ -281,7 +281,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final bool isWide = constraints.maxWidth >= 900;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          padding: EdgeInsets.fromLTRB(4, 8, 4, isWide ? 8 : 96),
           physics: const BouncingScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -192,7 +192,7 @@ class ContactApiService {
     String? company,
     String? notes,
     String? role,
-    String applicationName = 'Bit tool',
+    String applicationName = 'Bit Tool',
   }) async {
     final token = await _requireToken();
     final uri = ApiConfig.contactAddUri;
@@ -204,7 +204,7 @@ class ContactApiService {
     final cleanNotes = (notes ?? '').trim();
     final cleanRole = (role ?? '').trim();
     final cleanAppName =
-        applicationName.trim().isNotEmpty ? applicationName.trim() : 'Bit tool';
+        applicationName.trim().isNotEmpty ? applicationName.trim() : 'Bit Tool';
 
     final body = <String, dynamic>{
       'name': fullName.isNotEmpty ? fullName : cleanEmail,
@@ -221,7 +221,17 @@ class ContactApiService {
     }
 
     try {
-      final dynamic raw = await _apiClient.post(uri, body: body, token: token);
+      final dynamic raw = await _apiClient.post(
+        uri,
+        body: body,
+        token: token,
+        extraHeaders: kIsWeb
+            ? null
+            : const {
+                'Origin': 'https://bit-tool.com',
+                'Referer': 'https://bit-tool.com/',
+              },
+      );
 
       if (raw is Map<String, dynamic>) {
         final success = raw['success'];
@@ -313,7 +323,17 @@ class ContactApiService {
     }
 
     try {
-      final dynamic raw = await _apiClient.put(uri, body: body, token: token);
+      final dynamic raw = await _apiClient.put(
+        uri,
+        body: body,
+        token: token,
+        extraHeaders: kIsWeb
+            ? null
+            : const {
+                'Origin': 'https://bit-tool.com',
+                'Referer': 'https://bit-tool.com/',
+              },
+      );
 
       if (raw is Map<String, dynamic>) {
         final success = raw['success'];

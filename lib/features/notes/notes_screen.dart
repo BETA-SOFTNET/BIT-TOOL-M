@@ -545,9 +545,11 @@ class _NotesScreenState extends State<NotesScreen> {
     final isDesktop = screenWidth >= 768;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 20 : 12,
-        vertical: 16,
+      padding: EdgeInsets.fromLTRB(
+        isDesktop ? 20 : 12,
+        16,
+        isDesktop ? 20 : 12,
+        screenWidth < 900 ? 96 : 16,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

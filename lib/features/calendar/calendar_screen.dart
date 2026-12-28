@@ -1819,6 +1819,9 @@ class _CalendarScreenState extends State<CalendarScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).size.width < 900 ? 96 : 0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1908,13 +1911,16 @@ class _CalendarScreenState extends State<CalendarScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final bool isCompact = constraints.maxWidth < 1150;
+        final bool isMobile = constraints.maxWidth < 900;
 
         return isCompact
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeaderTitle(isDark),
-                  const SizedBox(height: 12),
+                  if (!isMobile) ...[
+                    _buildHeaderTitle(isDark),
+                    const SizedBox(height: 12),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,

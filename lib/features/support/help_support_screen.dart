@@ -195,9 +195,11 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         final isWide = constraints.maxWidth >= 720;
 
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: isWide ? 24 : 4,
-            vertical: isWide ? 12 : 4,
+          padding: EdgeInsets.fromLTRB(
+            isWide ? 24 : 4,
+            isWide ? 12 : 4,
+            isWide ? 24 : 4,
+            constraints.maxWidth < 900 ? 96 : (isWide ? 12 : 4),
           ),
           child: Center(
             child: ConstrainedBox(

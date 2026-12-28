@@ -67,9 +67,11 @@ class LegalDocumentScreen extends StatelessWidget {
         : (isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED));
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 4 : 16,
-        vertical: isMobile ? 8 : 12,
+      padding: EdgeInsets.fromLTRB(
+        isMobile ? 4 : 16,
+        isMobile ? 8 : 12,
+        isMobile ? 4 : 16,
+        MediaQuery.of(context).size.width < 900 ? 96 : (isMobile ? 8 : 12),
       ),
       child: Center(
         child: ConstrainedBox(

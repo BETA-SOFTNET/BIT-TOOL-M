@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 enum KeyboardTheme { studioPro, cyberNeon, sunsetGlow, retroTypewriter }
 
+enum KeyboardCaseMode { none, uppercase, lowercase, titleCase }
+
 class KeyboardScreen extends StatefulWidget {
   const KeyboardScreen({super.key});
 
@@ -22,6 +24,7 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
   bool _isNumberMode = false;
   bool _isEmojiMode = false;
   bool _soundEnabled = true;
+  KeyboardCaseMode _caseMode = KeyboardCaseMode.none;
   DateTime? _lastShiftTap;
   Timer? _backspaceTimer;
 
@@ -37,7 +40,6 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
 
   // Typing Speed & Analytics
   DateTime? _typingSessionStart;
-  int _keystrokes = 0;
   int _currentWpm = 0;
   Timer? _wpmTimer;
 
@@ -374,7 +376,6 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
 
   void _recordKeystroke() {
     _typingSessionStart ??= DateTime.now();
-    _keystrokes++;
     _calculateWpm();
   }
 
@@ -419,8 +420,29 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
       end = text.length;
     }
 
-    final newText = text.replaceRange(start, end, textToInsert);
-    final newCursorPos = start + textToInsert.length;
+    String effectiveText = textToInsert;
+    if (textToInsert != ' ' && textToInsert != '\n') {
+      switch (_caseMode) {
+        case KeyboardCaseMode.uppercase:
+          effectiveText = textToInsert.toUpperCase();
+          break;
+        case KeyboardCaseMode.lowercase:
+          effectiveText = textToInsert.toLowerCase();
+          break;
+        case KeyboardCaseMode.titleCase:
+          final isWordStart =
+              start == 0 || RegExp(r'\s').hasMatch(text[start - 1]);
+          effectiveText = isWordStart
+              ? textToInsert.toUpperCase()
+              : textToInsert.toLowerCase();
+          break;
+        case KeyboardCaseMode.none:
+          break;
+      }
+    }
+
+    final newText = text.replaceRange(start, end, effectiveText);
+    final newCursorPos = start + effectiveText.length;
 
     _isInternalTextInsertion = true;
     _textController.value = TextEditingValue(
@@ -435,6 +457,8 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
       setState(() {
         _isShift = false;
       });
+    } else if (_caseMode == KeyboardCaseMode.titleCase) {
+      setState(() {});
     }
 
     _textFocusNode.requestFocus();
@@ -498,11 +522,13 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
         now.difference(_lastShiftTap!) < const Duration(milliseconds: 320)) {
       // Double tap -> Caps Lock
       setState(() {
+        _caseMode = KeyboardCaseMode.none;
         _isCapsLock = !_isCapsLock;
         _isShift = _isCapsLock;
       });
     } else {
       setState(() {
+        _caseMode = KeyboardCaseMode.none;
         if (_isCapsLock) {
           _isCapsLock = false;
           _isShift = false;
@@ -541,10 +567,65 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
     );
   }
 
+  void _setCaseMode(KeyboardCaseMode mode) {
+    setState(() {
+      if (_caseMode == mode) {
+        _caseMode = KeyboardCaseMode.none;
+      } else {
+        _caseMode = mode;
+        _isShift = false;
+        _isCapsLock = false;
+      }
+    });
+
+    final text = _textController.text;
+    if (text.isNotEmpty) {
+      switch (mode) {
+        case KeyboardCaseMode.uppercase:
+          _transformText((t) => t.toUpperCase());
+          break;
+        case KeyboardCaseMode.lowercase:
+          _transformText((t) => t.toLowerCase());
+          break;
+        case KeyboardCaseMode.titleCase:
+          _transformText((t) {
+            return t
+                .split(' ')
+                .map((word) {
+                  if (word.isEmpty) return word;
+                  return word[0].toUpperCase() +
+                      word.substring(1).toLowerCase();
+                })
+                .join(' ');
+          });
+          break;
+        case KeyboardCaseMode.none:
+          break;
+      }
+    }
+    _textFocusNode.requestFocus();
+  }
+
+  bool _shouldCapitalizeNextChar() {
+    switch (_caseMode) {
+      case KeyboardCaseMode.uppercase:
+        return true;
+      case KeyboardCaseMode.lowercase:
+        return false;
+      case KeyboardCaseMode.titleCase:
+        final text = _textController.text;
+        final sel = _textController.selection;
+        final pos = sel.start >= 0 ? sel.start : text.length;
+        if (pos == 0) return true;
+        return RegExp(r'\s').hasMatch(text[pos - 1]);
+      case KeyboardCaseMode.none:
+        return _isShift || _isCapsLock;
+    }
+  }
+
   void _clearText() {
     _textController.clear();
     _typingSessionStart = null;
-    _keystrokes = 0;
     _currentWpm = 0;
     _textFocusNode.requestFocus();
   }
@@ -678,7 +759,7 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = _getThemeColors();
-    final isCapitalized = _isShift || _isCapsLock;
+    final isCapitalized = _shouldCapitalizeNextChar();
 
     final List<String> row1Keys = _isNumberMode
         ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']
@@ -728,23 +809,26 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).size.width < 900 ? 96 : 0,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 880),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Header: Title & Action Controls ───────────────────────────
+              // ── Header: Action Controls ───────────────────────────────────
               _buildHeader(textLength, wordCount),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
 
               // ── Modern Text Editor Card ───────────────────────────────────
               _buildEditorCard(colors),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
               // ── Tactile Animated Virtual Keyboard Deck ───────────────────
               _buildKeyboardDeck(colors, row1Keys, row2Keys, row3Keys),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
             ],
           ),
         ),
@@ -927,13 +1011,9 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
         );
 
         if (isCompact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              titleSection,
-              const SizedBox(height: 12),
-              actionControls,
-            ],
+          return Align(
+            alignment: Alignment.centerRight,
+            child: actionControls,
           );
         }
 
@@ -995,84 +1075,18 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
             ),
             child: LayoutBuilder(
               builder: (context, toolbarConstraints) {
-                final isNarrow = toolbarConstraints.maxWidth < 460;
                 final isVeryNarrow = toolbarConstraints.maxWidth < 290;
-                final dotSize = isVeryNarrow ? 8.0 : 10.0;
-                final dotSpacing = isVeryNarrow ? 4.0 : 6.0;
 
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: dotSize,
-                          height: dotSize,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEF4444),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        SizedBox(width: dotSpacing),
-                        Container(
-                          width: dotSize,
-                          height: dotSize,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF59E0B),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        SizedBox(width: dotSpacing),
-                        Container(
-                          width: dotSize,
-                          height: dotSize,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        SizedBox(width: isVeryNarrow ? 6 : 12),
-                        // Live typing speed HUD
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: isVeryNarrow ? 6 : 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.accentColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.speed_rounded,
-                                size: 13,
-                                color: colors.accentColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '$_currentWpm WPM',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: colors.accentColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (!isNarrow) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            '${_textController.text.length} chars • $_keystrokes taps',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF94A3B8),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      '${_textController.text.length} chars',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
 
                     // Text Transform Tools
@@ -1080,31 +1094,28 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
                       children: [
                         _buildCaseButton(
                           'AA',
-                          () => _transformText((t) => t.toUpperCase()),
+                          () => _setCaseMode(KeyboardCaseMode.uppercase),
                           'UPPERCASE',
+                          isActive: _caseMode == KeyboardCaseMode.uppercase,
+                          accentColor: colors.accentColor,
                           compact: isVeryNarrow,
                         ),
-                        SizedBox(width: isVeryNarrow ? 2 : 4),
+                        SizedBox(width: isVeryNarrow ? 3 : 5),
                         _buildCaseButton(
                           'aa',
-                          () => _transformText((t) => t.toLowerCase()),
+                          () => _setCaseMode(KeyboardCaseMode.lowercase),
                           'lowercase',
+                          isActive: _caseMode == KeyboardCaseMode.lowercase,
+                          accentColor: colors.accentColor,
                           compact: isVeryNarrow,
                         ),
-                        SizedBox(width: isVeryNarrow ? 2 : 4),
+                        SizedBox(width: isVeryNarrow ? 3 : 5),
                         _buildCaseButton(
                           'Aa',
-                          () => _transformText((t) {
-                            return t
-                                .split(' ')
-                                .map((word) {
-                                  if (word.isEmpty) return word;
-                                  return word[0].toUpperCase() +
-                                      word.substring(1).toLowerCase();
-                                })
-                                .join(' ');
-                          }),
+                          () => _setCaseMode(KeyboardCaseMode.titleCase),
                           'Title Case',
+                          isActive: _caseMode == KeyboardCaseMode.titleCase,
+                          accentColor: colors.accentColor,
                           compact: isVeryNarrow,
                         ),
                       ],
@@ -1117,8 +1128,8 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
 
           // TextField Input (readOnly on mobile OS so phone's built-in keyboard never pops up)
           Container(
-            height: 140,
-            padding: const EdgeInsets.all(16),
+            height: 120,
+            padding: const EdgeInsets.all(14),
             child: TextField(
               controller: _textController,
               focusNode: _textFocusNode,
@@ -1264,6 +1275,8 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
     String label,
     VoidCallback onTap,
     String tooltip, {
+    bool isActive = false,
+    Color accentColor = const Color(0xFF2563EB),
     bool compact = false,
   }) {
     return Tooltip(
@@ -1273,20 +1286,22 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
         borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 5 : 7,
-            vertical: 3,
+            horizontal: compact ? 6 : 8,
+            vertical: 4,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: isActive ? accentColor : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(
+              color: isActive ? accentColor : const Color(0xFFE2E8F0),
+            ),
           ),
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF475569),
+              color: isActive ? Colors.white : const Color(0xFF475569),
             ),
           ),
         ),
@@ -1323,7 +1338,7 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
               children: [
                 // Deck Status Bar
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12, left: 6, right: 6),
+                  padding: const EdgeInsets.only(bottom: 10, left: 6, right: 6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1342,19 +1357,18 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
                           ),
                         ],
                       ),
-                      Flexible(
-                        child: Text(
-                          _isNumberMode
-                              ? 'Symbols & Numbers'
-                              : 'Tactile Mechanical Deck',
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF94A3B8),
+                      if (_isNumberMode)
+                        const Flexible(
+                          child: Text(
+                            'Symbols & Numbers',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF94A3B8),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

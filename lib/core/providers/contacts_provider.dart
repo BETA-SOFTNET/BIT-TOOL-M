@@ -249,7 +249,7 @@ class ContactsProvider extends ChangeNotifier {
       _contacts = items
           .map(
             (c) => _bitToolContactIds.contains(c.id)
-                ? c.copyWith(applicationName: 'Bit tool')
+                ? c.copyWith(applicationName: 'Bit Tool')
                 : c,
           )
           .toList();
@@ -325,7 +325,7 @@ class ContactsProvider extends ChangeNotifier {
     String? company,
     String? notes,
     String? role,
-    String applicationName = 'Bit tool',
+    String applicationName = 'Bit Tool',
   }) async {
     _isSubmitting = true;
     notifyListeners();
@@ -359,7 +359,7 @@ class ContactsProvider extends ChangeNotifier {
       // Refresh list from the backend to ensure authoritative data
       await fetchContacts(page: _pagination.page, forceRefresh: true);
 
-      return created.copyWith(applicationName: 'Bit tool');
+      return created.copyWith(applicationName: 'Bit Tool');
     } finally {
       _isSubmitting = false;
       notifyListeners();

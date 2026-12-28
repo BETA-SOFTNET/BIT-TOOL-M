@@ -5,6 +5,7 @@ import '../models/user_model.dart';
 import '../providers/app_providers.dart';
 import '../providers/auth_provider.dart';
 import '../models/notification_model.dart';
+import '../providers/bit_tool_reload_coordinator.dart';
 import '../providers/notification_provider.dart';
 import 'user_avatar.dart';
 import '../../features/calculator/calculator_screen.dart';
@@ -63,6 +64,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   final FocusNode _searchFocusNode = FocusNode();
   final LayerLink _searchLayerLink = LayerLink();
   final ValueNotifier<int> _calcMobileTabNotifier = ValueNotifier<int>(0);
+  final BitToolReloadCoordinator _reloadCoordinator = BitToolReloadCoordinator();
   OverlayEntry? _searchOverlayEntry;
 
   final List<String> _titles = [
@@ -139,6 +141,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     final avatar = acc['avatarUrl']?.toString() ?? '';
     if (email.isEmpty) return;
 
+    _reloadCoordinator.invalidateForAccountSwitch();
     await TokenService.switchActiveAccountSession(email);
     if (token.isNotEmpty) {
       final authStorage = auth?.authStorage ?? AuthStorage();
@@ -220,7 +223,83 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     _searchFocusNode.removeListener(_onSearchFocusChanged);
     _searchFocusNode.dispose();
     _calcMobileTabNotifier.dispose();
+    _reloadCoordinator.dispose();
     super.dispose();
+  }
+
+  T? _tryReadProvider<T>() {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _handleFullAppReload() async {
+    final authProvider = _tryReadProvider<AuthProvider>();
+    final user = authProvider?.user;
+    final accountKey = (user?.email.trim().isNotEmpty == true)
+        ? user!.email.trim().toLowerCase()
+        : (user?.id.toString() ?? 'guest');
+
+    final notificationProvider = _tryReadProvider<NotificationProvider>();
+    final calculatorProvider = _tryReadProvider<CalculatorProvider>();
+    final calendarProvider = _tryReadProvider<CalendarProvider>();
+    final contactsProvider = _tryReadProvider<ContactsProvider>();
+    final notesProvider = _tryReadProvider<NotesProvider>();
+
+    final tasks = <String, ReloadTask>{
+      if (authProvider != null)
+        'auth': () => authProvider.refreshUserSilently(),
+      if (notificationProvider != null)
+        'notifications': () =>
+            notificationProvider.fetchNotifications(forceRefresh: true),
+      if (calculatorProvider != null)
+        'calculator': () => Future.wait([
+              calculatorProvider.fetchHistory(forceRefresh: true),
+              calculatorProvider.fetchCompareHistory(forceRefresh: true),
+            ]),
+      if (calendarProvider != null)
+        'calendar': () => calendarProvider.fetchInitialData(forceRefresh: true),
+      if (contactsProvider != null)
+        'contacts': () => contactsProvider.fetchContacts(forceRefresh: true),
+      if (notesProvider != null)
+        'notes': () => notesProvider.fetchNotes(forceRefresh: true),
+    };
+
+    await _reloadCoordinator.reloadAll(
+      accountKey: accountKey,
+      moduleTasks: tasks,
+      force: true,
+    );
+
+    if (mounted) {
+      _refreshSavedAccounts();
+    }
+  }
+
+  Widget _wrapWithBlinkReload({
+    required Widget scrollChild,
+  }) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    return RefreshIndicator.adaptive(
+      color: const Color(0xFF2563EB),
+      onRefresh: _handleFullAppReload,
+      child: AnimatedBuilder(
+        animation: _reloadCoordinator,
+        builder: (context, child) {
+          return AnimatedOpacity(
+            opacity: _reloadCoordinator.isBlinking ? 0.72 : 1.0,
+            duration: disableAnimations
+                ? Duration.zero
+                : const Duration(milliseconds: 130),
+            curve: Curves.easeOut,
+            child: child,
+          );
+        },
+        child: scrollChild,
+      ),
+    );
   }
 
   void _onSearchFocusChanged() {
@@ -2076,7 +2155,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                               (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
                               (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
                               (_mobileToolOpened && _currentIndex == 0) ? 4 : 12,
-                              _mobileToolOpened ? 82 : 0,
+                              (_mobileToolOpened && _currentIndex == 0) ? 82 : 0,
                             ),
                             child: _buildMobileBody(isDark),
                           ),
@@ -2930,11 +3009,13 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       ),
     ];
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return _wrapWithBlinkReload(
+      scrollChild: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Text(
             'Welcome back, $greetingName',
             style: TextStyle(
@@ -3053,6 +3134,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -3060,9 +3142,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     final authProvider = _getAuthProvider(listen: true);
     final user = authProvider?.user;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
-      child: Column(
+    return _wrapWithBlinkReload(
+      scrollChild: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 96),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
@@ -3365,6 +3449,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           ),
         ],
       ),
+    ),
     );
   }
 

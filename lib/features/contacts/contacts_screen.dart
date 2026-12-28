@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/contact_model.dart';
@@ -243,12 +244,16 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                 TextField(
                                   controller: phoneController,
                                   keyboardType: TextInputType.phone,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(10),
+                                  ],
                                   style: TextStyle(
                                     color: textColor,
                                     fontSize: 14,
                                   ),
                                   decoration: buildFieldDecoration(
-                                    '+1 (555) 000-0000',
+                                    '10-digit number',
                                   ),
                                 ),
                               ],
@@ -392,6 +397,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                       return;
                                     }
 
+                                    final phone = phoneController.text.trim();
+                                    if (phone.isNotEmpty && phone.length != 10) {
+                                      setDialogState(() {
+                                        dialogError = 'Please enter a valid 10-digit phone number.';
+                                      });
+                                      return;
+                                    }
+
                                     final effectiveRole = selectedRole == 'Custom'
                                         ? customRoleController.text.trim()
                                         : selectedRole;
@@ -422,7 +435,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                           company: '',
                                           notes: '',
                                           role: effectiveRole,
-                                          applicationName: 'Bit tool',
+                                          applicationName: 'Bit Tool',
                                         );
                                       } else {
                                         await provider.updateContact(
@@ -438,7 +451,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                                   .trim()
                                                   .isNotEmpty
                                               ? contact.applicationName.trim()
-                                              : 'Bit tool',
+                                              : 'Bit Tool',
                                         );
                                       }
 
@@ -646,6 +659,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).size.width < 900 ? 96 : 0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -870,18 +886,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
         final isNarrow = constraints.maxWidth < 380;
 
         return isCompact
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            ? Row(
                 children: [
-                  _buildHeaderTitle(isDark),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(child: _buildSearchBar(isDark)),
-                      const SizedBox(width: 10),
-                      _buildAddButton(compact: isNarrow),
-                    ],
-                  ),
+                  Expanded(child: _buildSearchBar(isDark)),
+                  const SizedBox(width: 10),
+                  _buildAddButton(compact: isNarrow),
                 ],
               )
             : Row(
