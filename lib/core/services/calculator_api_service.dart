@@ -152,8 +152,17 @@ class CalculatorApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.post(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.post(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: kIsWeb
+            ? null
+            : const {
+                'Origin': 'https://bit-tool.com',
+                'Referer': 'https://bit-tool.com/',
+              },
+      );
       final data = _extractMap(raw);
       final session = CalculatorSession.fromJson(data);
 
