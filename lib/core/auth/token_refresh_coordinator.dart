@@ -82,16 +82,14 @@ class TokenRefreshCoordinator {
   final Map<String, Future<TokenRefreshResult>> _inFlightByAccount = {};
 
   TokenRefreshCoordinator({
-    http.Client? httpClient,
+    this._httpClient,
     RefreshTokenReader? readRefreshToken,
     AccountKeyReader? readAccountKey,
     TokensSaver? saveTokens,
-    Future<void> Function()? onSessionRevoked,
-  })  : _httpClient = httpClient,
-        _readRefreshToken = readRefreshToken ?? TokenService.getRefreshToken,
+    this._onSessionRevoked,
+  })  : _readRefreshToken = readRefreshToken ?? TokenService.getRefreshToken,
         _readAccountKey = readAccountKey ?? _defaultReadAccountKey,
-        _saveTokens = saveTokens ?? _defaultSaveTokens,
-        _onSessionRevoked = onSessionRevoked;
+        _saveTokens = saveTokens ?? _defaultSaveTokens;
 
   static Future<String?> _defaultReadAccountKey() async {
     try {
