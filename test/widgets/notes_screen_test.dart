@@ -240,5 +240,36 @@ void main() {
       expect(find.text('Disposable Note'), findsOneWidget);
       expect(fakeService.deleteCalls, 0);
     });
+
+    testWidgets(
+      'editing a note only opens from the explicit Edit icon button',
+      (WidgetTester tester) async {
+        fakeService.mockNotes = [
+          const NoteModel(
+            id: 'edit-1',
+            title: 'Editable Note',
+            content: 'Original body',
+            applicationName: 'Bit tool',
+          ),
+        ];
+        final provider = NotesProvider(null, fakeService, fakeAuth);
+
+        await tester.pumpWidget(_buildTestWidget(notesProvider: provider));
+        await tester.pumpAndSettle();
+
+        // Tapping/long-pressing the note title does NOT open the edit dialog
+        await tester.longPress(find.text('Editable Note'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Note'), findsNothing);
+
+        // Tapping the explicit Edit icon button opens the edit dialog
+        final editBtn = find.byIcon(Icons.edit_outlined);
+        expect(editBtn, findsOneWidget);
+        await tester.tap(editBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit Note'), findsOneWidget);
+      },
+    );
   });
 }

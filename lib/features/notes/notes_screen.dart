@@ -1339,25 +1339,22 @@ class _NotesScreenState extends State<NotesScreen> {
     final bgColor = _parseColor(note.color);
     final isDesktop = MediaQuery.of(context).size.width >= 768;
 
-    return InkWell(
-      onTap: () => _showNoteEditDialog(note),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        width: isDesktop ? 255 : double.infinity,
-        constraints: const BoxConstraints(minHeight: 175),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
+    return Container(
+      width: isDesktop ? 255 : double.infinity,
+      constraints: const BoxConstraints(minHeight: 175),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1483,6 +1480,22 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
                 ),
                 const Spacer(),
+                Tooltip(
+                  message: 'Edit note',
+                  child: InkWell(
+                    onTap: () => _showNoteEditDialog(note),
+                    borderRadius: BorderRadius.circular(6),
+                    child: const Padding(
+                      padding: EdgeInsets.all(3),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
                 InkWell(
                   onTap: () => _showDeleteConfirmDialog(note),
                   borderRadius: BorderRadius.circular(6),
@@ -1499,8 +1512,7 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildCategoryBadge(String category) {
