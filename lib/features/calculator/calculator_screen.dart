@@ -733,19 +733,34 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                 4,
                               ),
                               child: !calcProvider.hasBase
-                                  ? SingleChildScrollView(
-                                      physics:
-                                          const AlwaysScrollableScrollPhysics(
-                                        parent: BouncingScrollPhysics(),
-                                      ),
-                                      child: _buildSetBase(
-                                        context,
-                                        calcProvider,
-                                        isDark,
-                                        primaryColor,
-                                        onSurface,
-                                        expandedMobileDisplay: true,
-                                      ),
+                                  ? LayoutBuilder(
+                                      builder: (context, setBaseConstraints) {
+                                        final fillHeight =
+                                            setBaseConstraints.maxHeight.isFinite
+                                                ? setBaseConstraints.maxHeight
+                                                : 112.0;
+                                        return SingleChildScrollView(
+                                          physics:
+                                              const AlwaysScrollableScrollPhysics(
+                                            parent: BouncingScrollPhysics(),
+                                          ),
+                                          child: ConstrainedBox(
+                                            constraints: BoxConstraints(
+                                              minHeight: fillHeight > 112.0
+                                                  ? fillHeight
+                                                  : 112.0,
+                                            ),
+                                            child: _buildSetBase(
+                                              context,
+                                              calcProvider,
+                                              isDark,
+                                              primaryColor,
+                                              onSurface,
+                                              expandedMobileDisplay: true,
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     )
                                   : Column(
                                       crossAxisAlignment:
@@ -1012,7 +1027,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 4),
               child: _buildTotalBar(
                 context,
                 calcProvider,
@@ -1258,7 +1273,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                 ? '0'
                                 : calc.currentInput),
                       style: TextStyle(
-                        fontSize: 34,
+                        fontSize: 42,
                         fontWeight: FontWeight.bold,
                         color: onSurface,
                       ),
@@ -3188,12 +3203,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 12 : 14,
-        vertical: isMobile ? 7 : 10,
+        horizontal: isMobile ? 14 : 14,
+        vertical: isMobile ? 11 : 10,
       ),
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(isMobile ? 10 : 12),
+        borderRadius: BorderRadius.circular(isMobile ? 12 : 12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3201,13 +3216,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           Text(
             isUsd ? 'TOTAL (SIMULATED USD)' : 'TAPE RUNNING TOTAL',
             style: TextStyle(
-              fontSize: isMobile ? 8.5 : 9,
+              fontSize: isMobile ? 10 : 9,
               fontWeight: FontWeight.w700,
               color: Colors.white.withValues(alpha: 0.6),
               letterSpacing: 0.5,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -3218,7 +3233,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   child: Text(
                     '$symbol${_formatDisplay(total)}',
                     style: TextStyle(
-                      fontSize: isMobile ? 17 : 20,
+                      fontSize: isMobile ? 22 : 20,
                       fontWeight: FontWeight.w800,
                       color: const Color(0xFF4ADE80),
                     ),

@@ -2214,7 +2214,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                         ? 4
                                         : 12,
                                     (_mobileToolOpened && _currentIndex == 0)
-                                        ? 82
+                                        ? 70
                                         : 0,
                                   ),
                             child: _buildMobileBody(isDark),
