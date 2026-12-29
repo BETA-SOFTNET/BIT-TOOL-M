@@ -3212,12 +3212,18 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   Widget _buildMobileProfileView(bool isDark) {
     final authProvider = _getAuthProvider(listen: true);
     final user = authProvider?.user;
-    const yellowPrimary = Color(0xFFFACC15);
-    const yellowDeep = Color(0xFFEAB308);
-    const yellowText = Color(0xFF0F172A);
-    const yellowSubtext = Color(0xFF475569);
-    const yellowAccentIcon = Color(0xFFB45309);
-    const yellowAccentBg = Color(0xFFFEF9C3);
+    final headerPrimary =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final headerDeep =
+        isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1);
+    final headerText = isDark ? Colors.white : const Color(0xFF0F172A);
+    final headerSubtext =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final accentIcon =
+        isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final accentBg = isDark
+        ? const Color(0xFF334155).withValues(alpha: 0.45)
+        : const Color(0xFFF1F5F9);
 
     return _wrapWithBlinkReload(
       scrollChild: SingleChildScrollView(
@@ -3226,7 +3232,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ─── Yellow Profile Header (Edge-to-Edge) ─────────────────────
+            // ─── Grey Profile Header (Edge-to-Edge) ───────────────────────
             Container(
               padding: EdgeInsets.fromLTRB(
                 16,
@@ -3235,17 +3241,17 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                 26,
               ),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [yellowPrimary, yellowDeep],
+                  colors: [headerPrimary, headerDeep],
                 ),
                 borderRadius: const BorderRadius.vertical(
                   bottom: Radius.circular(32),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: yellowDeep.withValues(alpha: isDark ? 0.25 : 0.22),
+                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
                     blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),
@@ -3258,9 +3264,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.settings_outlined,
-                          color: yellowText,
+                          color: headerText,
                           size: 24,
                         ),
                         tooltip: 'Settings',
@@ -3309,10 +3315,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                               user?.displayName ?? 'Guest User',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
-                                color: yellowText,
+                                color: headerText,
                               ),
                             ),
                           ),
@@ -3321,7 +3327,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                             _isSwitchAccountExpanded
                                 ? Icons.keyboard_arrow_up_rounded
                                 : Icons.keyboard_arrow_down_rounded,
-                            color: yellowText,
+                            color: headerText,
                             size: 22,
                           ),
                         ],
@@ -3334,19 +3340,19 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                   Text(
                     user?.email ?? 'Sign in to sync your tools & account',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: yellowSubtext,
+                      color: headerSubtext,
                     ),
                   ),
 
-                  // Expandable Account Switcher inside Yellow Header
+                  // Expandable Account Switcher inside Grey Header
                   if (_isSwitchAccountExpanded) ...[
                     const SizedBox(height: 16),
                     Divider(
                       height: 1,
-                      color: yellowText.withValues(alpha: 0.14),
+                      color: headerText.withValues(alpha: 0.14),
                     ),
                     const SizedBox(height: 12),
                     FutureBuilder<List<Map<String, dynamic>>>(
@@ -3365,7 +3371,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                color: yellowText.withValues(alpha: 0.75),
+                                color: headerText.withValues(alpha: 0.75),
                               ),
                             ),
                           );
@@ -3424,13 +3430,17 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: Colors.white.withValues(
-                                            alpha: isCurrent ? 0.55 : 0.30,
+                                            alpha: isDark
+                                                ? (isCurrent ? 0.16 : 0.08)
+                                                : (isCurrent ? 0.65 : 0.40),
                                           ),
                                           borderRadius:
                                               BorderRadius.circular(14),
                                           border: Border.all(
                                             color: Colors.white.withValues(
-                                              alpha: isCurrent ? 0.85 : 0.45,
+                                              alpha: isDark
+                                                  ? (isCurrent ? 0.30 : 0.14)
+                                                  : (isCurrent ? 0.85 : 0.55),
                                             ),
                                           ),
                                         ),
@@ -3441,10 +3451,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                               radius: 17,
                                               fontSize: 13,
                                               backgroundColor: isCurrent
-                                                  ? yellowText
-                                                  : yellowText.withValues(
-                                                      alpha: 0.65,
-                                                    ),
+                                                  ? const Color(0xFF0F172A)
+                                                  : const Color(0xFF475569),
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
@@ -3457,11 +3465,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 14,
                                                       fontWeight:
                                                           FontWeight.w700,
-                                                      color: yellowText,
+                                                      color: headerText,
                                                     ),
                                                   ),
                                                   Text(
@@ -3469,24 +3477,24 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 12,
-                                                      color: yellowSubtext,
+                                                      color: headerSubtext,
                                                     ),
                                                   ),
                                                 ],
                                               ),
                                             ),
                                             if (isCurrent)
-                                              const Icon(
+                                              Icon(
                                                 Icons.check_circle_rounded,
-                                                color: yellowText,
+                                                color: headerText,
                                                 size: 20,
                                               )
                                             else
-                                              const Icon(
+                                              Icon(
                                                 Icons.chevron_right_rounded,
-                                                color: yellowText,
+                                                color: headerText,
                                                 size: 20,
                                               ),
                                           ],
@@ -3518,10 +3526,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     icon: user != null
                         ? Icons.manage_accounts_outlined
                         : Icons.login_rounded,
-                    iconColor: yellowAccentIcon,
-                    iconBg: isDark
-                        ? yellowPrimary.withValues(alpha: 0.16)
-                        : yellowAccentBg,
+                    iconColor: accentIcon,
+                    iconBg: accentBg,
                     title: user != null ? 'Manage Account' : 'Sign In',
                     onTap: () {
                       if (user != null) {
@@ -3569,10 +3575,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                   _buildProfileActionCard(
                     isDark: isDark,
                     icon: Icons.person_add_outlined,
-                    iconColor: yellowAccentIcon,
-                    iconBg: isDark
-                        ? yellowPrimary.withValues(alpha: 0.16)
-                        : yellowAccentBg,
+                    iconColor: accentIcon,
+                    iconBg: accentBg,
                     title: 'Add another account',
                     onTap: () => _handleAddAnotherAccount(authProvider),
                   ),
