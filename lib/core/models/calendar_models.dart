@@ -1,5 +1,23 @@
 import 'package:flutter/foundation.dart';
 
+String _parseApplicationName(Map<String, dynamic> json) {
+  final candidates = [
+    json['applicationName'],
+    json['application_name'],
+    json['appName'],
+    json['app_name'],
+    json['sourceApp'],
+    json['source_app'],
+    json['application'],
+    json['app'],
+  ];
+  for (final candidate in candidates) {
+    final value = candidate?.toString().trim() ?? '';
+    if (value.isNotEmpty) return value;
+  }
+  return '';
+}
+
 /// Strongly-typed model for event categories.
 @immutable
 class CalendarCategory {
@@ -37,7 +55,7 @@ class CalendarCategory {
       name: json['name']?.toString() ?? '',
       color: json['color']?.toString() ?? '#3B82F6',
       userEmail: json['userEmail']?.toString(),
-      applicationName: json['applicationName']?.toString() ?? 'Bit tool',
+      applicationName: _parseApplicationName(json),
       createdAt: parseDate(json['createdAt']),
       updatedAt: parseDate(json['updatedAt']),
     );
@@ -256,11 +274,7 @@ class CalendarEvent {
     final email = json['userEmail']?.toString() ??
         json['user_email']?.toString() ??
         json['email']?.toString();
-    final appName = json['applicationName']?.toString() ??
-        json['application_name']?.toString() ??
-        json['appName']?.toString() ??
-        json['app_name']?.toString() ??
-        'Bit tool';
+    final appName = _parseApplicationName(json);
 
     return CalendarEvent(
       id: eventId,
@@ -581,7 +595,7 @@ class CalendarReminder {
       categoryId: json['categoryId']?.toString() ?? cat?.id,
       category: cat,
       userEmail: json['userEmail']?.toString(),
-      applicationName: json['applicationName']?.toString() ?? 'Bit tool',
+      applicationName: _parseApplicationName(json),
       createdAt: parseNullableDate(json['createdAt']),
       updatedAt: parseNullableDate(json['updatedAt']),
     );
@@ -710,7 +724,7 @@ class CalendarDateNote {
       categoryId: json['categoryId']?.toString() ?? cat?.id,
       category: cat,
       userEmail: json['userEmail']?.toString(),
-      applicationName: json['applicationName']?.toString() ?? 'Bit tool',
+      applicationName: _parseApplicationName(json),
       createdAt: parseNullableDate(json['createdAt']),
       updatedAt: parseNullableDate(json['updatedAt']),
     );

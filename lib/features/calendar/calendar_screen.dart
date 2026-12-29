@@ -2808,6 +2808,18 @@ class _CalendarScreenState extends State<CalendarScreen>
                               : const Color(0xFF1D4ED8),
                         ),
                       ),
+                      if (e.applicationName.trim().isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: _buildAppSourceBadge(
+                            e.applicationName,
+                            isDark: isDark,
+                            textColor: isDark
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFF1D4ED8),
+                          ),
+                        ),
+                      ],
                       const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -2922,15 +2934,35 @@ class _CalendarScreenState extends State<CalendarScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (reminder.time.trim().isNotEmpty)
-                  Text(
-                    reminder.time.trim(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? const Color(0xFFFCD34D)
-                          : const Color(0xFFB45309),
+                if (reminder.time.trim().isNotEmpty ||
+                    reminder.applicationName.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (reminder.time.trim().isNotEmpty)
+                          Text(
+                            reminder.time.trim(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFFCD34D)
+                                  : const Color(0xFFB45309),
+                            ),
+                          ),
+                        if (reminder.applicationName.trim().isNotEmpty)
+                          _buildAppSourceBadge(
+                            reminder.applicationName,
+                            isDark: isDark,
+                            textColor: isDark
+                                ? const Color(0xFFFCD34D)
+                                : const Color(0xFFB45309),
+                          ),
+                      ],
                     ),
                   ),
                 Text(
@@ -3021,6 +3053,16 @@ class _CalendarScreenState extends State<CalendarScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (note.applicationName.trim().isNotEmpty) ...[
+                  _buildAppSourceBadge(
+                    note.applicationName,
+                    isDark: isDark,
+                    textColor: isDark
+                        ? const Color(0xFFC4B5FD)
+                        : const Color(0xFF6D28D9),
+                  ),
+                  const SizedBox(height: 3),
+                ],
                 Text(
                   note.title,
                   maxLines: 2,
@@ -3105,10 +3147,105 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
+  Widget _buildAppSourceBadge(
+    String applicationName, {
+    required bool isDark,
+    bool compact = false,
+    Color? textColor,
+  }) {
+    final rawName = applicationName.trim();
+    if (rawName.isEmpty) return const SizedBox.shrink();
+
+    final lower = rawName.toLowerCase();
+    String? assetPath;
+    String displayLabel = rawName;
+    if (lower.contains('bnx')) {
+      assetPath = 'assets/bnx_mail_logo.png';
+      if (compact) displayLabel = 'BNX';
+    } else if (lower.contains('cliks business')) {
+      assetPath = 'assets/cliks_business_img.png';
+      if (compact) displayLabel = 'Cliks Biz';
+    } else if (lower.contains('cliks')) {
+      assetPath = 'assets/cliks_logo.png';
+    } else if (lower.contains('bit tool') ||
+        lower.contains('bit-tool') ||
+        lower.contains('bit_tool')) {
+      assetPath = 'assets/bit_tool_logo.png';
+      if (compact) displayLabel = 'Bit';
+    }
+
+    final resolvedColor = textColor ??
+        (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155));
+
+    final iconWidget = assetPath != null
+        ? Image.asset(
+            assetPath,
+            width: compact ? 10 : 12,
+            height: compact ? 10 : 12,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => Icon(
+              Icons.apps_rounded,
+              size: compact ? 10 : 11,
+              color: resolvedColor,
+            ),
+          )
+        : Icon(
+            Icons.apps_rounded,
+            size: compact ? 10 : 11,
+            color: resolvedColor,
+          );
+
+    if (compact) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          iconWidget,
+          const SizedBox(width: 2),
+          Text(
+            displayLabel,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              color: resolvedColor,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.black.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          iconWidget,
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              displayLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: resolvedColor,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEventChip(CalendarEvent e) {
     final startTimeStr =
         '${e.startTime.hour.toString().padLeft(2, '0')}:${e.startTime.minute.toString().padLeft(2, '0')}';
-    final isBnx = e.applicationName.toLowerCase().contains('bnx');
 
     return InkWell(
       onTap: () => _showEditEventDialog(e),
@@ -3130,21 +3267,14 @@ class _CalendarScreenState extends State<CalendarScreen>
               color: Color(0xFF2563EB),
             ),
             const SizedBox(width: 3),
-            if (isBnx) ...[
-              const Icon(
-                Icons.flight_takeoff_rounded,
-                size: 10,
-                color: Color(0xFF2563EB),
+            if (e.applicationName.trim().isNotEmpty) ...[
+              _buildAppSourceBadge(
+                e.applicationName,
+                isDark: false,
+                compact: true,
+                textColor: const Color(0xFF2563EB),
               ),
-              const SizedBox(width: 2),
-              const Text(
-                'BNX ',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2563EB),
-                ),
-              ),
+              const SizedBox(width: 3),
             ],
             Expanded(
               child: Text(
