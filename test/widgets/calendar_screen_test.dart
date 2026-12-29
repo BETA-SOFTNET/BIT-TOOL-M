@@ -197,10 +197,13 @@ void main() {
       expect(find.text('Content'), findsOneWidget);
       expect(find.text('Save note'), findsOneWidget);
 
-      // Switch to Reminder tab (Image 3)
+      // Switch to Reminder tab (with Repeat & Email Notification)
       await tester.tap(find.text('Reminder'));
       await tester.pumpAndSettle();
       expect(find.text('Reminder Time'), findsOneWidget);
+      expect(find.text('Repeat'), findsOneWidget);
+      expect(find.text('Email Notification'), findsOneWidget);
+      expect(find.text('Notification Email'), findsOneWidget);
       expect(find.text('Save reminder'), findsOneWidget);
     });
 
@@ -355,6 +358,55 @@ void main() {
         expect(find.text('Submit Report'), findsOneWidget);
         expect(find.text('NOTES (1)'), findsOneWidget);
         expect(find.text('Project Note'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'reminder card displays email status badge, recipient email, repeat badge, and app source badge',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 860);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final targetDate = DateTime(2026, 12, 29);
+        final targetDateStr = CalendarProvider.formatDate(targetDate);
+        fakeService.mockReminders = [
+          CalendarReminder(
+            id: '7c9f53b6-543e-4032-9313-f54002965be9',
+            title: 'test',
+            description: 'last remainder in mai',
+            date: targetDateStr,
+            time: '16:34',
+            status: 'pending',
+            repeatType: 'daily',
+            applicationName: 'Bit Tool',
+            notificationType: 'email',
+            notificationEmail: 'ravinew2004@bnxmail.com',
+            notificationId: '44',
+            notificationScheduledAt: DateTime.utc(2026, 12, 29, 11, 4),
+            notificationStatus: 'scheduled',
+          ),
+        ];
+
+        await provider.selectDate(targetDate);
+        await provider.fetchSelectedDateItems(targetDate);
+
+        await tester.pumpWidget(_buildTestApp(calendarProvider: provider));
+        await tester.pumpAndSettle();
+
+        expect(find.text('16:34'), findsOneWidget);
+        expect(find.text('Bit Tool'), findsOneWidget);
+        expect(find.text('Daily'), findsOneWidget);
+        expect(find.text('Email scheduled'), findsOneWidget);
+        expect(find.text('ravinew2004@bnxmail.com'), findsOneWidget);
+
+        // Tapping the reminder opens Edit Reminder dialog
+        await tester.tap(find.text('test'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Reminder'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        expect(find.text('Save reminder'), findsOneWidget);
       },
     );
   });

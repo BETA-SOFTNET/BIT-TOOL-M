@@ -346,6 +346,13 @@ class _CalendarScreenState extends State<CalendarScreen>
     bool isAddingCategory = false;
     final newCatNameController = TextEditingController();
 
+    String repeatType = 'none';
+    bool notifyByEmail = true;
+    final notificationEmailController = TextEditingController(
+      text: provider.authProvider?.user?.email ?? '',
+    );
+    String? emailValidationError;
+
     showDialog(
       context: context,
       builder: (dialogCtx) {
@@ -723,64 +730,169 @@ class _CalendarScreenState extends State<CalendarScreen>
                           ),
                         ]
                         // ==========================================
-                        // REMINDER TAB (Image 3)
+                        // REMINDER TAB (with Repeat & Email Notification)
                         // ==========================================
                         else if (activeTab == CreateItemTab.reminder) ...[
-                          // Reminder Time
-                          Column(
+                          // Reminder Time & Repeat Row
+                          Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Reminder Time',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              InkWell(
-                                onTap: () async {
-                                  final picked = await showTimePicker(
-                                    context: context,
-                                    initialTime: reminderTime,
-                                  );
-                                  if (picked != null) {
-                                    setDialogState(() => reminderTime = picked);
-                                  }
-                                },
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFFE2E8F0),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Reminder Time',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? const Color(0xFFE2E8F0)
+                                            : const Color(0xFF1E293B),
+                                      ),
                                     ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        _formatTime12h(reminderTime),
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF1E293B),
+                                    const SizedBox(height: 6),
+                                    InkWell(
+                                      onTap: () async {
+                                        final picked = await showTimePicker(
+                                          context: context,
+                                          initialTime: reminderTime,
+                                        );
+                                        if (picked != null) {
+                                          setDialogState(
+                                              () => reminderTime = picked);
+                                        }
+                                      },
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? const Color(0xFF0F172A)
+                                              : const Color(0xFFF8FAFC),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: isDark
+                                                ? const Color(0xFF334155)
+                                                : const Color(0xFFE2E8F0),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                _formatTime12h(reminderTime),
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: isDark
+                                                      ? Colors.white
+                                                      : const Color(0xFF1E293B),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Icon(
+                                              Icons.access_time_rounded,
+                                              size: 18,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      const Icon(
-                                        Icons.access_time_rounded,
-                                        size: 18,
-                                        color: Color(0xFF64748B),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Repeat',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark
+                                            ? const Color(0xFFE2E8F0)
+                                            : const Color(0xFF1E293B),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Container(
+                                      height: 44,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF0F172A)
+                                            : const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0),
+                                        ),
+                                      ),
+                                      child: DropdownButtonHideUnderline(
+                                        child: DropdownButton<String>(
+                                          value: repeatType,
+                                          isExpanded: true,
+                                          dropdownColor: isDark
+                                              ? const Color(0xFF1E293B)
+                                              : Colors.white,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF1E293B),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 18,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                          items: const [
+                                            DropdownMenuItem(
+                                              value: 'none',
+                                              child: Text('None'),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: 'daily',
+                                              child: Text('Daily'),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: 'weekly',
+                                              child: Text('Weekly'),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: 'monthly',
+                                              child: Text('Monthly'),
+                                            ),
+                                            DropdownMenuItem(
+                                              value: 'yearly',
+                                              child: Text('Yearly'),
+                                            ),
+                                          ],
+                                          onChanged: (val) {
+                                            if (val != null) {
+                                              setDialogState(
+                                                  () => repeatType = val);
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -801,19 +913,173 @@ class _CalendarScreenState extends State<CalendarScreen>
                           ),
                           const SizedBox(height: 16),
 
-                          const Text(
+                          // Email Notification Toggle + Recipient Email
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF2563EB)
+                                            .withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(
+                                        Icons.mail_outline_rounded,
+                                        size: 16,
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Email Notification',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF1E293B),
+                                            ),
+                                          ),
+                                          Text(
+                                            'Send reminder email at scheduled time',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Switch.adaptive(
+                                      value: notifyByEmail,
+                                      activeTrackColor:
+                                          const Color(0xFF2563EB),
+                                      onChanged: (val) {
+                                        setDialogState(() {
+                                          notifyByEmail = val;
+                                          emailValidationError = null;
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                if (notifyByEmail) ...[
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: notificationEmailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF1E293B),
+                                    ),
+                                    onChanged: (_) {
+                                      if (emailValidationError != null) {
+                                        setDialogState(
+                                            () => emailValidationError = null);
+                                      }
+                                    },
+                                    decoration: InputDecoration(
+                                      labelText: 'Notification Email',
+                                      labelStyle: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                      hintText: 'you@bnxmail.com',
+                                      hintStyle: const TextStyle(
+                                        color: Color(0xFF94A3B8),
+                                        fontSize: 13,
+                                      ),
+                                      errorText: emailValidationError,
+                                      filled: true,
+                                      fillColor: isDark
+                                          ? const Color(0xFF1E293B)
+                                          : Colors.white,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: BorderSide(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0),
+                                        ),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: BorderSide(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : const Color(0xFFE2E8F0),
+                                        ),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        borderSide: const BorderSide(
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          Text(
                             'Description',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E293B),
+                              color: isDark
+                                  ? const Color(0xFFE2E8F0)
+                                  : const Color(0xFF1E293B),
                             ),
                           ),
                           const SizedBox(height: 6),
                           TextField(
                             controller: descController,
-                            maxLines: 4,
-                            minLines: 3,
+                            maxLines: 3,
+                            minLines: 2,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF1E293B),
+                            ),
                             decoration: InputDecoration(
                               hintText: 'Add details...',
                               hintStyle: const TextStyle(
@@ -821,22 +1087,34 @@ class _CalendarScreenState extends State<CalendarScreen>
                                 fontSize: 13,
                               ),
                               filled: true,
-                              fillColor: const Color(0xFFF8FAFC),
+                              fillColor: isDark
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFF8FAFC),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 12,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                                borderSide: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF334155)
+                                      : const Color(0xFFE2E8F0),
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                ),
                               ),
                             ),
                           ),
@@ -930,6 +1208,31 @@ class _CalendarScreenState extends State<CalendarScreen>
                                     );
                                   } else if (activeTab ==
                                       CreateItemTab.reminder) {
+                                    final notifyEmail =
+                                        notificationEmailController.text.trim();
+                                    if (notifyByEmail &&
+                                        (notifyEmail.isEmpty ||
+                                            !notifyEmail.contains('@'))) {
+                                      setDialogState(() {
+                                        emailValidationError =
+                                            'Enter a valid email address';
+                                      });
+                                      return;
+                                    }
+
+                                    String? catId = selectedCategoryId;
+                                    if (isAddingCategory &&
+                                        newCatNameController.text
+                                            .trim()
+                                            .isNotEmpty) {
+                                      final createdCat =
+                                          await provider.createCategory(
+                                        name: newCatNameController.text.trim(),
+                                        color: '#2563EB',
+                                      );
+                                      catId = createdCat.id;
+                                    }
+
                                     final targetDateStr =
                                         CalendarProvider.formatDate(eventDate);
                                     if (targetDateStr !=
@@ -940,12 +1243,28 @@ class _CalendarScreenState extends State<CalendarScreen>
                                     }
                                     final timeStr =
                                         '${reminderTime.hour.toString().padLeft(2, '0')}:${reminderTime.minute.toString().padLeft(2, '0')}';
+                                    final scheduledUtcIso = DateTime(
+                                      eventDate.year,
+                                      eventDate.month,
+                                      eventDate.day,
+                                      reminderTime.hour,
+                                      reminderTime.minute,
+                                    ).toUtc().toIso8601String();
 
                                     await provider.createReminder(
                                       title: titleController.text.trim(),
-                                      date: targetDateStr,
+                                      date: scheduledUtcIso,
                                       time: timeStr,
                                       description: descController.text.trim(),
+                                      repeatType: repeatType,
+                                      categoryId: (catId != null &&
+                                              catId.trim().isNotEmpty)
+                                          ? catId.trim()
+                                          : null,
+                                      notificationType:
+                                          notifyByEmail ? 'email' : 'none',
+                                      notificationEmail:
+                                          notifyByEmail ? notifyEmail : null,
                                     );
                                   }
 
@@ -2890,142 +3209,959 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
+  String _formatRepeatLabel(String? repeatType) {
+    switch ((repeatType ?? 'none').trim().toLowerCase()) {
+      case 'daily':
+        return 'Daily';
+      case 'weekly':
+        return 'Weekly';
+      case 'monthly':
+        return 'Monthly';
+      case 'yearly':
+        return 'Yearly';
+      default:
+        return 'None';
+    }
+  }
+
+  Widget _buildNotificationStatusBadge(
+    CalendarReminder reminder, {
+    required bool isDark,
+  }) {
+    final status = (reminder.notificationStatus ?? 'pending').trim().toLowerCase();
+    final Color bg;
+    final Color border;
+    final Color fg;
+    final IconData icon;
+    final String label;
+
+    switch (status) {
+      case 'scheduled':
+        bg = isDark
+            ? const Color(0xFF064E3B).withValues(alpha: 0.45)
+            : const Color(0xFFECFDF5);
+        border = isDark
+            ? const Color(0xFF10B981).withValues(alpha: 0.5)
+            : const Color(0xFFA7F3D0);
+        fg = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857);
+        icon = Icons.mark_email_read_outlined;
+        label = 'Email scheduled';
+        break;
+      case 'sent':
+      case 'delivered':
+        bg = isDark
+            ? const Color(0xFF1E3A8A).withValues(alpha: 0.45)
+            : const Color(0xFFEFF6FF);
+        border = isDark
+            ? const Color(0xFF3B82F6).withValues(alpha: 0.5)
+            : const Color(0xFFBFDBFE);
+        fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+        icon = Icons.mark_email_read_rounded;
+        label = 'Email sent';
+        break;
+      case 'failed':
+        bg = isDark
+            ? const Color(0xFF7F1D1D).withValues(alpha: 0.45)
+            : const Color(0xFFFEF2F2);
+        border = isDark
+            ? const Color(0xFFEF4444).withValues(alpha: 0.5)
+            : const Color(0xFFFECACA);
+        fg = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
+        icon = Icons.mail_lock_outlined;
+        label = 'Email failed';
+        break;
+      default:
+        bg = isDark
+            ? const Color(0xFF78350F).withValues(alpha: 0.35)
+            : const Color(0xFFFEF3C7);
+        border = isDark
+            ? const Color(0xFFD97706).withValues(alpha: 0.45)
+            : const Color(0xFFFDE68A);
+        fg = isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
+        icon = Icons.mail_outline_rounded;
+        label = 'Email pending';
+        break;
+    }
+
+    final email = reminder.notificationEmail?.trim() ?? '';
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: border, width: 0.8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 11, color: fg),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (email.isNotEmpty)
+          Text(
+            email,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              color: isDark
+                  ? const Color(0xFF94A3B8)
+                  : const Color(0xFF64748B),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _showEditReminderDialog(CalendarReminder reminder) {
+    final provider = context.read<CalendarProvider>();
+    final titleController = TextEditingController(text: reminder.title);
+    final descController = TextEditingController(text: reminder.description);
+
+    DateTime reminderDate =
+        DateTime.tryParse(reminder.date)?.toLocal() ?? provider.selectedDate;
+    final timeParts = reminder.time.trim().split(':');
+    TimeOfDay reminderTime = TimeOfDay(
+      hour: timeParts.isNotEmpty ? (int.tryParse(timeParts[0]) ?? 9) : 9,
+      minute: timeParts.length > 1 ? (int.tryParse(timeParts[1]) ?? 0) : 0,
+    );
+    String repeatType = (reminder.repeatType ?? 'none').trim().toLowerCase();
+    if (!const ['none', 'daily', 'weekly', 'monthly', 'yearly']
+        .contains(repeatType)) {
+      repeatType = 'none';
+    }
+    bool notifyByEmail = reminder.isEmailNotification ||
+        (reminder.notificationEmail?.trim().isNotEmpty ?? false);
+    final notificationEmailController = TextEditingController(
+      text: reminder.notificationEmail?.trim().isNotEmpty == true
+          ? reminder.notificationEmail!.trim()
+          : (provider.authProvider?.user?.email ?? ''),
+    );
+    String? selectedCategoryId = reminder.categoryId;
+    bool isAddingCategory = false;
+    final newCatNameController = TextEditingController();
+    String? emailValidationError;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+            final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+            final labelColor =
+                isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+            final fieldFill =
+                isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+            final borderColor =
+                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+            return Dialog(
+              backgroundColor: cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: isDark ? BorderSide(color: borderColor) : BorderSide.none,
+              ),
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Edit Reminder',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => Navigator.pop(dialogCtx),
+                              borderRadius: BorderRadius.circular(20),
+                              child: const Padding(
+                                padding: EdgeInsets.all(4.0),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 20,
+                                  color: Color(0xFF94A3B8),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (reminder.isEmailNotification ||
+                            (reminder.notificationStatus?.trim().isNotEmpty ??
+                                false)) ...[
+                          const SizedBox(height: 10),
+                          _buildNotificationStatusBadge(
+                            reminder,
+                            isDark: isDark,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Text(
+                          'Title',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: labelColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: titleController,
+                          style: TextStyle(color: textColor, fontSize: 13),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: fieldFill,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: borderColor),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: borderColor),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFF2563EB)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Date',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: labelColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  InkWell(
+                                    onTap: () async {
+                                      final picked = await showDatePicker(
+                                        context: context,
+                                        initialDate: reminderDate,
+                                        firstDate: DateTime(2020),
+                                        lastDate: DateTime(2035),
+                                      );
+                                      if (picked != null) {
+                                        setDialogState(
+                                            () => reminderDate = picked);
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: fieldFill,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: borderColor),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              CalendarProvider.formatDate(
+                                                  reminderDate),
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                                color: textColor,
+                                              ),
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.calendar_today_rounded,
+                                            size: 16,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Reminder Time',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: labelColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  InkWell(
+                                    onTap: () async {
+                                      final picked = await showTimePicker(
+                                        context: context,
+                                        initialTime: reminderTime,
+                                      );
+                                      if (picked != null) {
+                                        setDialogState(
+                                            () => reminderTime = picked);
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: fieldFill,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: borderColor),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              _formatTime12h(reminderTime),
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                                color: textColor,
+                                              ),
+                                            ),
+                                          ),
+                                          const Icon(
+                                            Icons.access_time_rounded,
+                                            size: 16,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Repeat',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: labelColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: fieldFill,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: repeatType,
+                              isExpanded: true,
+                              dropdownColor: cardBg,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: textColor,
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                    value: 'none', child: Text('None')),
+                                DropdownMenuItem(
+                                    value: 'daily', child: Text('Daily')),
+                                DropdownMenuItem(
+                                    value: 'weekly', child: Text('Weekly')),
+                                DropdownMenuItem(
+                                    value: 'monthly', child: Text('Monthly')),
+                                DropdownMenuItem(
+                                    value: 'yearly', child: Text('Yearly')),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setDialogState(() => repeatType = val);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildCategorySelector(
+                          provider: provider,
+                          selectedCategoryId: selectedCategoryId,
+                          isAddingCategory: isAddingCategory,
+                          newCatNameController: newCatNameController,
+                          onAddingCategoryChanged: (adding) {
+                            setDialogState(() => isAddingCategory = adding);
+                          },
+                          onCategorySelected: (catId) {
+                            setDialogState(() => selectedCategoryId = catId);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: fieldFill,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.mail_outline_rounded,
+                                    size: 18,
+                                    color: Color(0xFF2563EB),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Email Notification',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                  Switch.adaptive(
+                                    value: notifyByEmail,
+                                    activeTrackColor: const Color(0xFF2563EB),
+                                    onChanged: (val) {
+                                      setDialogState(() {
+                                        notifyByEmail = val;
+                                        emailValidationError = null;
+                                      });
+                                    },
+                                  ),
+                                ],
+                              ),
+                              if (notifyByEmail) ...[
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: notificationEmailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  style:
+                                      TextStyle(fontSize: 13, color: textColor),
+                                  onChanged: (_) {
+                                    if (emailValidationError != null) {
+                                      setDialogState(
+                                          () => emailValidationError = null);
+                                    }
+                                  },
+                                  decoration: InputDecoration(
+                                    labelText: 'Notification Email',
+                                    errorText: emailValidationError,
+                                    filled: true,
+                                    fillColor: cardBg,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      borderSide:
+                                          BorderSide(color: borderColor),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      borderSide:
+                                          BorderSide(color: borderColor),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF2563EB),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Description',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: labelColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: descController,
+                          maxLines: 3,
+                          minLines: 2,
+                          style: TextStyle(fontSize: 13, color: textColor),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: fieldFill,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: borderColor),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: borderColor),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFF2563EB)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    await provider.deleteReminder(reminder.id);
+                                    if (dialogCtx.mounted) {
+                                      Navigator.pop(dialogCtx);
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Failed: $e')),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 18,
+                                  color: Color(0xFFEF4444),
+                                ),
+                                label: const Text(
+                                  'Delete',
+                                  style: TextStyle(
+                                    color: Color(0xFFEF4444),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dialogCtx),
+                                    child: const Text(
+                                      'Cancel',
+                                      style: TextStyle(
+                                        color: Color(0xFF475569),
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  ElevatedButton(
+                                    onPressed: () async {
+                                      if (titleController.text.trim().isEmpty) {
+                                        return;
+                                      }
+                                      final notifyEmail =
+                                          notificationEmailController.text
+                                              .trim();
+                                      if (notifyByEmail &&
+                                          (notifyEmail.isEmpty ||
+                                              !notifyEmail.contains('@'))) {
+                                        setDialogState(() {
+                                          emailValidationError =
+                                              'Enter a valid email address';
+                                        });
+                                        return;
+                                      }
+                                      try {
+                                        String? catId = selectedCategoryId;
+                                        if (isAddingCategory &&
+                                            newCatNameController.text
+                                                .trim()
+                                                .isNotEmpty) {
+                                          final createdCat =
+                                              await provider.createCategory(
+                                            name: newCatNameController.text
+                                                .trim(),
+                                            color: '#2563EB',
+                                          );
+                                          catId = createdCat.id;
+                                        }
+                                        final timeStr =
+                                            '${reminderTime.hour.toString().padLeft(2, '0')}:${reminderTime.minute.toString().padLeft(2, '0')}';
+                                        final scheduledUtcIso = DateTime(
+                                          reminderDate.year,
+                                          reminderDate.month,
+                                          reminderDate.day,
+                                          reminderTime.hour,
+                                          reminderTime.minute,
+                                        ).toUtc().toIso8601String();
+
+                                        await provider.updateReminder(
+                                          reminder.id,
+                                          title: titleController.text.trim(),
+                                          date: scheduledUtcIso,
+                                          time: timeStr,
+                                          description:
+                                              descController.text.trim(),
+                                          repeatType: repeatType,
+                                          categoryId: (catId != null &&
+                                                  catId.trim().isNotEmpty)
+                                              ? catId.trim()
+                                              : null,
+                                          notificationType:
+                                              notifyByEmail ? 'email' : 'none',
+                                          notificationEmail: notifyByEmail
+                                              ? notifyEmail
+                                              : null,
+                                        );
+                                        if (dialogCtx.mounted) {
+                                          Navigator.pop(dialogCtx);
+                                        }
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                                content: Text('Failed: $e')),
+                                          );
+                                        }
+                                      }
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF2563EB),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 18,
+                                        vertical: 12,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Save reminder',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildAgendaReminderItem(
     CalendarReminder reminder,
     CalendarProvider provider,
     bool isDark,
   ) {
     final isDone = reminder.isCompleted;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF78350F).withValues(alpha: 0.22)
-            : const Color(0xFFFFFBEB),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
+    final showEmailInfo = reminder.isEmailNotification ||
+        (reminder.notificationEmail?.trim().isNotEmpty ?? false) ||
+        (reminder.notificationStatus?.trim().isNotEmpty ?? false);
+    final categoryName = reminder.categoryName;
+
+    return InkWell(
+      onTap: () => _showEditReminderDialog(reminder),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
           color: isDark
-              ? const Color(0xFFD97706).withValues(alpha: 0.4)
-              : const Color(0xFFFDE68A),
+              ? const Color(0xFF78350F).withValues(alpha: 0.22)
+              : const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFFD97706).withValues(alpha: 0.4)
+                : const Color(0xFFFDE68A),
+          ),
         ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: isDone
-                ? null
-                : () async {
-                    try {
-                      await provider.completeReminder(reminder.id);
-                    } catch (e) {
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed: $e')),
-                        );
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: isDone
+                  ? null
+                  : () async {
+                      try {
+                        await provider.completeReminder(reminder.id);
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Failed: $e')),
+                          );
+                        }
                       }
-                    }
-                  },
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 1, right: 8),
-              child: Icon(
-                isDone
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked_rounded,
-                size: 18,
-                color: isDone
-                    ? const Color(0xFF16A34A)
-                    : const Color(0xFFD97706),
+                    },
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1, right: 8),
+                child: Icon(
+                  isDone
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 18,
+                  color: isDone
+                      ? const Color(0xFF16A34A)
+                      : const Color(0xFFD97706),
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (reminder.time.trim().isNotEmpty ||
-                    reminder.applicationName.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (reminder.time.trim().isNotEmpty)
-                          Text(
-                            reminder.time.trim(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: isDark
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (reminder.time.trim().isNotEmpty ||
+                      reminder.applicationName.trim().isNotEmpty ||
+                      reminder.hasRepeat ||
+                      categoryName != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (reminder.time.trim().isNotEmpty)
+                            Text(
+                              reminder.time.trim(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? const Color(0xFFFCD34D)
+                                    : const Color(0xFFB45309),
+                              ),
+                            ),
+                          if (reminder.applicationName.trim().isNotEmpty)
+                            _buildAppSourceBadge(
+                              reminder.applicationName,
+                              isDark: isDark,
+                              textColor: isDark
                                   ? const Color(0xFFFCD34D)
                                   : const Color(0xFFB45309),
                             ),
-                          ),
-                        if (reminder.applicationName.trim().isNotEmpty)
-                          _buildAppSourceBadge(
-                            reminder.applicationName,
-                            isDark: isDark,
-                            textColor: isDark
-                                ? const Color(0xFFFCD34D)
-                                : const Color(0xFFB45309),
-                          ),
-                      ],
+                          if (reminder.hasRepeat)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.5)
+                                    : Colors.white.withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFFD97706)
+                                          .withValues(alpha: 0.35)
+                                      : const Color(0xFFFCD34D),
+                                  width: 0.7,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.repeat_rounded,
+                                    size: 10,
+                                    color: isDark
+                                        ? const Color(0xFFFCD34D)
+                                        : const Color(0xFFB45309),
+                                  ),
+                                  const SizedBox(width: 2.5),
+                                  Text(
+                                    _formatRepeatLabel(reminder.repeatType),
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? const Color(0xFFFCD34D)
+                                          : const Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (categoryName != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF0F172A)
+                                        .withValues(alpha: 0.5)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                categoryName,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF475569),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                Text(
-                  reminder.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    decoration: isDone ? TextDecoration.lineThrough : null,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-                if (reminder.description.trim().isNotEmpty) ...[
-                  const SizedBox(height: 2),
                   Text(
-                    reminder.description.trim(),
+                    reminder.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF475569),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      decoration: isDone ? TextDecoration.lineThrough : null,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
                   ),
+                  if (reminder.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      reminder.description.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                  ],
+                  if (showEmailInfo) ...[
+                    const SizedBox(height: 6),
+                    _buildNotificationStatusBadge(reminder, isDark: isDark),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              size: 17,
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-            ),
-            onPressed: () async {
-              try {
-                await provider.deleteReminder(reminder.id);
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed: $e')),
-                  );
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 17,
+                color:
+                    isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+              onPressed: () async {
+                try {
+                  await provider.deleteReminder(reminder.id);
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Failed: $e')),
+                    );
+                  }
                 }
-              }
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

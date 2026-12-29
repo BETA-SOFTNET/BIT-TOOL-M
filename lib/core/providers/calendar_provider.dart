@@ -559,6 +559,10 @@ class CalendarProvider extends ChangeNotifier {
     required String date,
     required String time,
     String? description,
+    String? repeatType,
+    String? categoryId,
+    String? notificationType,
+    String? notificationEmail,
   }) async {
     _isSubmitting = true;
     notifyListeners();
@@ -569,12 +573,23 @@ class CalendarProvider extends ChangeNotifier {
         date: date,
         time: time,
         description: description,
+        repeatType: repeatType,
+        categoryId: categoryId,
+        notificationType: notificationType,
+        notificationEmail: notificationEmail,
       );
 
-      final resolvedReminder =
-          reminder.date.trim().isEmpty ? reminder.copyWith(date: date) : reminder;
+      final parsedInputDate = DateTime.tryParse(date.trim());
+      final inputDateStr = parsedInputDate != null && !date.contains('T00:00:00')
+          ? formatDate(parsedInputDate.toLocal())
+          : (date.length >= 10 ? date.substring(0, 10) : date.trim());
+
+      final resolvedReminder = reminder.date.trim().isEmpty
+          ? reminder.copyWith(date: inputDateStr)
+          : reminder;
       final selectedDateStr = formatDate(_selectedDate);
-      if (resolvedReminder.date == selectedDateStr || date == selectedDateStr) {
+      if (resolvedReminder.date == selectedDateStr ||
+          inputDateStr == selectedDateStr) {
         if (resolvedReminder.id.isNotEmpty) {
           final existingIdx = _selectedDateReminders.indexWhere(
             (r) => r.id == resolvedReminder.id,
@@ -617,6 +632,10 @@ class CalendarProvider extends ChangeNotifier {
     String? date,
     String? time,
     String? description,
+    String? repeatType,
+    String? categoryId,
+    String? notificationType,
+    String? notificationEmail,
   }) async {
     _isSubmitting = true;
     notifyListeners();
@@ -628,11 +647,20 @@ class CalendarProvider extends ChangeNotifier {
         date: date,
         time: time,
         description: description,
+        repeatType: repeatType,
+        categoryId: categoryId,
+        notificationType: notificationType,
+        notificationEmail: notificationEmail,
       );
 
       final idx = _selectedDateReminders.indexWhere((r) => r.id == id);
       if (idx != -1) {
-        _selectedDateReminders[idx] = reminder;
+        final selectedDateStr = formatDate(_selectedDate);
+        if (reminder.date.isNotEmpty && reminder.date != selectedDateStr) {
+          _selectedDateReminders.removeAt(idx);
+        } else {
+          _selectedDateReminders[idx] = reminder;
+        }
       }
 
       return reminder;

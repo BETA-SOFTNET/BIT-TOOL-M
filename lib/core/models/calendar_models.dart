@@ -540,6 +540,11 @@ class CalendarReminder {
   final CalendarCategory? category;
   final String? userEmail;
   final String applicationName;
+  final String? notificationType;
+  final String? notificationEmail;
+  final String? notificationId;
+  final DateTime? notificationScheduledAt;
+  final String? notificationStatus;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -555,18 +560,37 @@ class CalendarReminder {
     this.category,
     this.userEmail,
     this.applicationName = 'Bit tool',
+    this.notificationType,
+    this.notificationEmail,
+    this.notificationId,
+    this.notificationScheduledAt,
+    this.notificationStatus,
     this.createdAt,
     this.updatedAt,
   });
 
   bool get isCompleted => status.toLowerCase() == 'completed';
+  bool get isEmailNotification =>
+      (notificationType ?? '').trim().toLowerCase() == 'email';
+  bool get hasScheduledNotification =>
+      (notificationStatus ?? '').trim().toLowerCase() == 'scheduled';
+  bool get hasRepeat {
+    final rt = (repeatType ?? 'none').trim().toLowerCase();
+    return rt.isNotEmpty && rt != 'none';
+  }
+
+  /// Effective category name if attached.
+  String? get categoryName {
+    final name = category?.name.trim() ?? '';
+    return name.isEmpty ? null : name;
+  }
 
   factory CalendarReminder.fromJson(Map<String, dynamic> json) {
     DateTime? parseNullableDate(dynamic v) {
       if (v == null) return null;
-      if (v is DateTime) return v;
+      if (v is DateTime) return v.toLocal();
       try {
-        return DateTime.parse(v.toString());
+        return DateTime.parse(v.toString()).toLocal();
       } catch (_) {
         return null;
       }
@@ -574,7 +598,21 @@ class CalendarReminder {
 
     String parseDateStr(dynamic v) {
       if (v == null) return '';
-      final str = v.toString();
+      final str = v.toString().trim();
+      if (str.isEmpty) return '';
+      // Preserve literal calendar date for date-only strings or midnight UTC values.
+      if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(str) ||
+          str.contains('T00:00:00')) {
+        return str.length >= 10 ? str.substring(0, 10) : str;
+      }
+      final parsed = DateTime.tryParse(str);
+      if (parsed != null) {
+        final local = parsed.toLocal();
+        final y = local.year.toString().padLeft(4, '0');
+        final m = local.month.toString().padLeft(2, '0');
+        final d = local.day.toString().padLeft(2, '0');
+        return '$y-$m-$d';
+      }
       if (str.length >= 10) return str.substring(0, 10);
       return str;
     }
@@ -582,7 +620,16 @@ class CalendarReminder {
     CalendarCategory? cat;
     if (json['category'] is Map<String, dynamic>) {
       cat = CalendarCategory.fromJson(json['category'] as Map<String, dynamic>);
+    } else if (json['category'] is Map) {
+      cat = CalendarCategory.fromJson(
+        Map<String, dynamic>.from(json['category'] as Map),
+      );
     }
+
+    final rawNotifEmail = json['notificationEmail']?.toString().trim();
+    final rawNotifType = json['notificationType']?.toString().trim();
+    final rawNotifId = json['notificationId']?.toString().trim();
+    final rawNotifStatus = json['notificationStatus']?.toString().trim();
 
     return CalendarReminder(
       id: json['id']?.toString() ?? '',
@@ -596,6 +643,18 @@ class CalendarReminder {
       category: cat,
       userEmail: json['userEmail']?.toString(),
       applicationName: _parseApplicationName(json),
+      notificationType:
+          (rawNotifType != null && rawNotifType.isNotEmpty) ? rawNotifType : null,
+      notificationEmail: (rawNotifEmail != null && rawNotifEmail.isNotEmpty)
+          ? rawNotifEmail
+          : null,
+      notificationId:
+          (rawNotifId != null && rawNotifId.isNotEmpty) ? rawNotifId : null,
+      notificationScheduledAt:
+          parseNullableDate(json['notificationScheduledAt']),
+      notificationStatus: (rawNotifStatus != null && rawNotifStatus.isNotEmpty)
+          ? rawNotifStatus
+          : null,
       createdAt: parseNullableDate(json['createdAt']),
       updatedAt: parseNullableDate(json['updatedAt']),
     );
@@ -613,6 +672,13 @@ class CalendarReminder {
     if (category != null) 'category': category!.toJson(),
     if (userEmail != null) 'userEmail': userEmail,
     'applicationName': applicationName,
+    if (notificationType != null) 'notificationType': notificationType,
+    if (notificationEmail != null) 'notificationEmail': notificationEmail,
+    if (notificationId != null) 'notificationId': notificationId,
+    if (notificationScheduledAt != null)
+      'notificationScheduledAt':
+          notificationScheduledAt!.toUtc().toIso8601String(),
+    if (notificationStatus != null) 'notificationStatus': notificationStatus,
     if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
   };
@@ -629,6 +695,11 @@ class CalendarReminder {
     CalendarCategory? category,
     String? userEmail,
     String? applicationName,
+    String? notificationType,
+    String? notificationEmail,
+    String? notificationId,
+    DateTime? notificationScheduledAt,
+    String? notificationStatus,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -644,6 +715,12 @@ class CalendarReminder {
       category: category ?? this.category,
       userEmail: userEmail ?? this.userEmail,
       applicationName: applicationName ?? this.applicationName,
+      notificationType: notificationType ?? this.notificationType,
+      notificationEmail: notificationEmail ?? this.notificationEmail,
+      notificationId: notificationId ?? this.notificationId,
+      notificationScheduledAt:
+          notificationScheduledAt ?? this.notificationScheduledAt,
+      notificationStatus: notificationStatus ?? this.notificationStatus,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -656,14 +733,23 @@ class CalendarReminder {
           runtimeType == other.runtimeType &&
           id == other.id &&
           title == other.title &&
-          status == other.status;
+          status == other.status &&
+          repeatType == other.repeatType &&
+          notificationStatus == other.notificationStatus &&
+          notificationEmail == other.notificationEmail;
 
   @override
-  int get hashCode => id.hashCode ^ title.hashCode ^ status.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      title.hashCode ^
+      status.hashCode ^
+      (repeatType?.hashCode ?? 0) ^
+      (notificationStatus?.hashCode ?? 0) ^
+      (notificationEmail?.hashCode ?? 0);
 
   @override
   String toString() =>
-      'CalendarReminder(id: $id, title: $title, date: $date, status: $status)';
+      'CalendarReminder(id: $id, title: $title, date: $date, time: $time, status: $status, notificationStatus: $notificationStatus)';
 }
 
 /// Strongly-typed model for calendar date-linked notes.
@@ -830,8 +916,8 @@ class CalendarSearchResult {
     List<CalendarReminder> parseReminders(dynamic v) {
       if (v is List) {
         return v
-            .whereType<Map<String, dynamic>>()
-            .map(CalendarReminder.fromJson)
+            .whereType<Map>()
+            .map((e) => CalendarReminder.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
       return const [];

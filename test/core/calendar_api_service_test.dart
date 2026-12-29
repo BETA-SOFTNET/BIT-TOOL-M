@@ -333,6 +333,80 @@ void main() {
       await expectLater(service.deleteReminder('rem-1'), completes);
     });
 
+    test('createReminder sends email notification & repeat fields and parses full backend response', () async {
+      await storage.saveToken(testToken);
+
+      final mockClient = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/calendar/reminders');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['title'], 'test');
+        expect(body['date'], '2026-12-29T11:04:00.000Z');
+        expect(body['time'], '16:34');
+        expect(body['description'], 'last remainder in mai');
+        expect(body['repeatType'], 'none');
+        expect(body['notificationType'], 'email');
+        expect(body['notificationEmail'], 'ravinew2004@bnxmail.com');
+
+        return http.Response(
+          jsonEncode({
+            'status': 'success',
+            'message': 'Reminder created successfully',
+            'data': {
+              'id': '7c9f53b6-543e-4032-9313-f54002965be9',
+              'repeatType': 'none',
+              'status': 'pending',
+              'title': 'test ',
+              'categoryId': null,
+              'description': 'last remainder in mai',
+              'date': '2026-12-29T11:04:00.000Z',
+              'time': '16:34',
+              'userEmail': 'ravinew2004@bnxmail.com',
+              'applicationName': 'Bit Tool',
+              'notificationType': 'email',
+              'notificationEmail': 'ravinew2004@bnxmail.com',
+              'notificationId': '44',
+              'notificationScheduledAt': '2026-12-29T11:04:00.000Z',
+              'notificationStatus': 'scheduled',
+              'updatedAt': '2026-12-29T11:02:48.077Z',
+              'createdAt': '2026-12-29T11:02:48.077Z',
+              'deletedAt': null,
+            },
+          }),
+          201,
+        );
+      });
+
+      final service = CalendarApiService(
+        apiClient: ApiClient(client: mockClient),
+        authStorage: storage,
+      );
+
+      final created = await service.createReminder(
+        title: 'test ',
+        date: '2026-12-29T11:04:00.000Z',
+        time: '16:34',
+        description: 'last remainder in mai',
+        repeatType: 'none',
+        notificationType: 'email',
+        notificationEmail: 'ravinew2004@bnxmail.com',
+      );
+
+      expect(created.id, '7c9f53b6-543e-4032-9313-f54002965be9');
+      expect(created.applicationName, 'Bit Tool');
+      expect(created.notificationType, 'email');
+      expect(created.isEmailNotification, isTrue);
+      expect(created.notificationEmail, 'ravinew2004@bnxmail.com');
+      expect(created.notificationId, '44');
+      expect(created.notificationStatus, 'scheduled');
+      expect(created.hasScheduledNotification, isTrue);
+      expect(created.notificationScheduledAt, isNotNull);
+      expect(created.repeatType, 'none');
+      expect(created.hasRepeat, isFalse);
+      expect(created.date, '2026-12-29');
+      expect(created.time, '16:34');
+    });
+
     test('Date-Linked Notes CRUD verifies schema without color field', () async {
       await storage.saveToken(testToken);
 

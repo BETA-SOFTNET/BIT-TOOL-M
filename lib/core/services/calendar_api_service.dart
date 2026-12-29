@@ -307,12 +307,22 @@ class CalendarApiService {
     }
   }
 
-  /// Creates a reminder for a specific date.
+  /// Creates a reminder for a specific date and time.
+  ///
+  /// When [date] is passed as a UTC ISO-8601 timestamp (e.g.
+  /// `2026-12-29T11:04:00.000Z`) alongside [notificationType]: `'email'` and
+  /// [notificationEmail], the backend schedules the email notification in BNX
+  /// Mail and returns `notificationId`, `notificationScheduledAt`, and
+  /// `notificationStatus`.
   Future<CalendarReminder> createReminder({
     required String title,
     required String date,
     required String time,
     String? description,
+    String? repeatType,
+    String? categoryId,
+    String? notificationType,
+    String? notificationEmail,
   }) async {
     final token = await _requireToken();
     final uri = ApiConfig.calendarReminderCreateUri;
@@ -323,10 +333,20 @@ class CalendarApiService {
       'time': time.trim(),
       if (description != null && description.trim().isNotEmpty)
         'description': description.trim(),
+      if (repeatType != null && repeatType.trim().isNotEmpty)
+        'repeatType': repeatType.trim(),
+      if (categoryId != null && categoryId.trim().isNotEmpty)
+        'categoryId': categoryId.trim(),
+      if (notificationType != null && notificationType.trim().isNotEmpty)
+        'notificationType': notificationType.trim(),
+      if (notificationEmail != null && notificationEmail.trim().isNotEmpty)
+        'notificationEmail': notificationEmail.trim(),
     };
 
     if (kDebugMode) {
-      debugPrint('[CalendarAPI] Creating reminder "$title" (POST $uri)');
+      debugPrint(
+        '[CalendarAPI] Creating reminder "$title" (POST $uri) | notify=${payload['notificationType']} | email=${payload['notificationEmail']} | repeat=${payload['repeatType']}',
+      );
     }
 
     try {
@@ -341,7 +361,7 @@ class CalendarApiService {
 
       if (kDebugMode) {
         debugPrint(
-          '[CalendarAPI] Reminder created successfully: ${reminder.id} (app: ${reminder.applicationName})',
+          '[CalendarAPI] Reminder created successfully: ${reminder.id} (app: ${reminder.applicationName}, notificationStatus: ${reminder.notificationStatus})',
         );
       }
       return reminder;
@@ -358,6 +378,10 @@ class CalendarApiService {
     String? date,
     String? time,
     String? description,
+    String? repeatType,
+    String? categoryId,
+    String? notificationType,
+    String? notificationEmail,
   }) async {
     final token = await _requireToken();
     final uri = ApiConfig.calendarReminderUpdateUri(id);
@@ -367,6 +391,14 @@ class CalendarApiService {
       if (date != null) 'date': date.trim(),
       if (time != null) 'time': time.trim(),
       if (description != null) 'description': description.trim(),
+      if (repeatType != null && repeatType.trim().isNotEmpty)
+        'repeatType': repeatType.trim(),
+      if (categoryId != null && categoryId.trim().isNotEmpty)
+        'categoryId': categoryId.trim(),
+      if (notificationType != null && notificationType.trim().isNotEmpty)
+        'notificationType': notificationType.trim(),
+      if (notificationEmail != null && notificationEmail.trim().isNotEmpty)
+        'notificationEmail': notificationEmail.trim(),
     };
 
     if (kDebugMode) {

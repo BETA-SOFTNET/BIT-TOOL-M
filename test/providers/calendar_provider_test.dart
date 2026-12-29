@@ -131,15 +131,28 @@ class FakeCalendarApiService implements CalendarApiService {
     required String date,
     String? time,
     String? description,
+    String? repeatType,
+    String? categoryId,
+    String? notificationType,
+    String? notificationEmail,
   }) async {
     if (errorToThrow != null) throw errorToThrow!;
+    final parsedDate = DateTime.tryParse(date);
+    final resolvedDate = parsedDate != null && !date.contains('T00:00:00')
+        ? CalendarProvider.formatDate(parsedDate.toLocal())
+        : (date.length >= 10 ? date.substring(0, 10) : date);
     final reminder = CalendarReminder(
       id: 'rem-mock-${DateTime.now().microsecondsSinceEpoch}',
       title: title,
-      date: date,
+      date: resolvedDate,
       time: time ?? '09:00',
       description: description ?? '',
       status: 'pending',
+      repeatType: repeatType ?? 'none',
+      categoryId: categoryId,
+      notificationType: notificationType,
+      notificationEmail: notificationEmail,
+      notificationStatus: notificationType == 'email' ? 'scheduled' : null,
     );
     mockReminders.add(reminder);
     return reminder;
@@ -153,6 +166,10 @@ class FakeCalendarApiService implements CalendarApiService {
     String? time,
     String? description,
     String? status,
+    String? repeatType,
+    String? categoryId,
+    String? notificationType,
+    String? notificationEmail,
   }) async {
     if (errorToThrow != null) throw errorToThrow!;
     final index = mockReminders.indexWhere((r) => r.id == id);
@@ -164,6 +181,10 @@ class FakeCalendarApiService implements CalendarApiService {
         time: time ?? old.time,
         description: description ?? old.description,
         status: status ?? old.status,
+        repeatType: repeatType ?? old.repeatType,
+        categoryId: categoryId ?? old.categoryId,
+        notificationType: notificationType ?? old.notificationType,
+        notificationEmail: notificationEmail ?? old.notificationEmail,
       );
       mockReminders[index] = updated;
       return updated;
