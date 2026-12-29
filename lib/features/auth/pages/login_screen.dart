@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart' as provider;
+import '../../../bnx_2fa_export/bnx_2fa_export.dart';
 import '../../../core/models/user_model.dart' as core_user;
 import '../../../core/providers/auth_provider.dart' as app_auth;
 import '../../manage_account/core/network/token_service.dart';
@@ -87,10 +88,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     FocusScope.of(context).unfocus();
     setState(() => _isTransitioning = true);
 
-    final success = await _loginNotifier.signIn(
+    var success = await _loginNotifier.signIn(
       _emailController.text.trim(),
       _passwordController.text,
     );
+
+    if (!success && _loginNotifier.pendingTwoFactorChallenge != null) {
+      final challenge = _loginNotifier.pendingTwoFactorChallenge!;
+      if (!mounted) return;
+      final authResult = await Navigator.of(context).push<BnxTwoFactorAuthResult>(
+        MaterialPageRoute(
+          builder: (_) => BnxTwoFactorLoginScreen(
+            email: challenge.email,
+            tempToken: challenge.tempToken,
+            apiService: _loginNotifier.twoFactorService,
+            logoAssetPath: 'assets/bnx_mail_logo.png',
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (authResult == null) {
+        _loginNotifier.clearTwoFactorChallenge();
+        setState(() => _isTransitioning = false);
+        return;
+      }
+      try {
+        await _loginNotifier.completeTwoFactorLogin(authResult);
+        success = true;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isTransitioning = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().replaceAll('Exception: ', ''),
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+    }
 
     if (!success) {
       if (mounted) {

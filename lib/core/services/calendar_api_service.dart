@@ -14,6 +14,13 @@ class CalendarApiService {
       : _apiClient = apiClient ?? ApiClient(),
         _authStorage = authStorage ?? AuthStorage();
 
+  Map<String, String>? get _appOriginHeaders => kIsWeb
+      ? null
+      : const {
+          'Origin': 'https://bit-tool.com',
+          'Referer': 'https://bit-tool.com/',
+        };
+
   /// Retrieves the persisted authentication token or throws [UnauthorizedException].
   Future<String> _requireToken() async {
     final token = await _authStorage.getToken();
@@ -82,13 +89,19 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.post(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.post(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final category = CalendarCategory.fromJson(data);
 
       if (kDebugMode) {
-        debugPrint('[CalendarAPI] Category created successfully: ${category.id}');
+        debugPrint(
+          '[CalendarAPI] Category created successfully: ${category.id} (app: ${category.applicationName})',
+        );
       }
       return category;
     } catch (e) {
@@ -174,13 +187,19 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.post(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.post(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final event = CalendarEvent.fromJson(data);
 
       if (kDebugMode) {
-        debugPrint('[CalendarAPI] Event created successfully: ${event.id}');
+        debugPrint(
+          '[CalendarAPI] Event created successfully: ${event.id} (app: ${event.applicationName})',
+        );
       }
       return event;
     } catch (e) {
@@ -216,8 +235,12 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.put(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.put(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final event = CalendarEvent.fromJson(data);
 
@@ -307,14 +330,18 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.post(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.post(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final reminder = CalendarReminder.fromJson(data);
 
       if (kDebugMode) {
         debugPrint(
-          '[CalendarAPI] Reminder created successfully: ${reminder.id}',
+          '[CalendarAPI] Reminder created successfully: ${reminder.id} (app: ${reminder.applicationName})',
         );
       }
       return reminder;
@@ -347,8 +374,12 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.put(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.put(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final reminder = CalendarReminder.fromJson(data);
 
@@ -457,13 +488,19 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.post(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.post(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final note = CalendarDateNote.fromJson(data);
 
       if (kDebugMode) {
-        debugPrint('[CalendarAPI] Date note created successfully: ${note.id}');
+        debugPrint(
+          '[CalendarAPI] Date note created successfully: ${note.id} (app: ${note.applicationName})',
+        );
       }
       return note;
     } catch (e) {
@@ -491,8 +528,12 @@ class CalendarApiService {
     }
 
     try {
-      final dynamic raw =
-          await _apiClient.put(uri, body: payload, token: token);
+      final dynamic raw = await _apiClient.put(
+        uri,
+        body: payload,
+        token: token,
+        extraHeaders: _appOriginHeaders,
+      );
       final data = _extractMap(raw);
       final note = CalendarDateNote.fromJson(data);
 

@@ -2791,36 +2791,47 @@ class _CalendarScreenState extends State<CalendarScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.schedule_rounded,
-                        size: 13,
-                        color: Color(0xFF2563EB),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$startStr - $endStr',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? const Color(0xFF93C5FD)
-                              : const Color(0xFF1D4ED8),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.schedule_rounded,
+                                  size: 13,
+                                  color: Color(0xFF2563EB),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$startStr - $endStr',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? const Color(0xFF93C5FD)
+                                        : const Color(0xFF1D4ED8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (e.applicationName.trim().isNotEmpty)
+                              _buildAppSourceBadge(
+                                e.applicationName,
+                                isDark: isDark,
+                                textColor: isDark
+                                    ? const Color(0xFF93C5FD)
+                                    : const Color(0xFF1D4ED8),
+                              ),
+                          ],
                         ),
                       ),
-                      if (e.applicationName.trim().isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: _buildAppSourceBadge(
-                            e.applicationName,
-                            isDark: isDark,
-                            textColor: isDark
-                                ? const Color(0xFF93C5FD)
-                                : const Color(0xFF1D4ED8),
-                          ),
-                        ),
-                      ],
-                      const Spacer(),
+                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 6,

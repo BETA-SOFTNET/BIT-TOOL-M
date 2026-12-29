@@ -1,3 +1,4 @@
+import '../../../../bnx_2fa_export/bnx_2fa_export.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/token_service.dart';
@@ -7,35 +8,38 @@ import 'user_repository.dart';
 /// Handles all authentication API calls.
 /// Saves/clears tokens after successful login/logout.
 class AuthRepository {
+  static BnxTwoFactorApiService get twoFactorService =>
+      BnxTwoFactorApiService(baseUrl: ApiClient.baseUrl);
+
   // ── Login ────────────────────────────────────────────────────────────────
 
-  /// Authenticates the user and persists tokens.
-  /// Returns the [UserModel] on success.
-  /// Throws [ApiException] on failure.
-  static Future<UserModel> login(String email, String password) async {
-    final res = await ApiClient.post(
-      '/api/auth/login',
-      body: {'email': email, 'password': password},
-      auth: false,
-    );
-    final data = res['data'] as Map<String, dynamic>? ?? res;
-    final accessToken = data['accessToken']?.toString() ?? '';
-    final refreshToken = data['refreshToken']?.toString() ?? '';
+  /// Authenticates credentials via `POST /api/auth/login` and returns either
+  /// a 2FA challenge (`requires2fa == true`) or an authenticated result.
+  static Future<BnxLoginOutcome> loginWithTwoFactor(
+    String email,
+    String password,
+  ) async {
+    return twoFactorService.login(email: email, password: password);
+  }
 
-    if (accessToken.isEmpty) {
+  /// Persists tokens, user info, settings, onboarding flag, and avatar cache
+  /// after either direct login or completed 2FA verification.
+  static Future<UserModel> persistAuthenticatedResult(
+    BnxTwoFactorAuthResult result,
+  ) async {
+    if (result.accessToken.isEmpty) {
       throw const ApiException(statusCode: 401, message: 'Invalid credentials');
     }
 
     await TokenService.saveTokens(
-      accessToken: accessToken,
-      refreshToken: refreshToken,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
     );
 
-    // Build a minimal user model from login response
-    final userJson = data['user'] as Map<String, dynamic>? ?? {};
+    final userJson = result.userJson;
     final user = userJson.isNotEmpty
         ? UserModel.fromJson(userJson)
-        : UserModel(name: email.split('@').first, email: email);
+        : UserModel(name: result.email.split('@').first, email: result.email);
 
     await TokenService.saveUserInfo(email: user.email, name: user.name);
     if (userJson.isNotEmpty) {
@@ -73,6 +77,24 @@ class AuthRepository {
     }
 
     return user;
+  }
+
+  /// Authenticates the user and persists tokens.
+  /// Returns the [UserModel] on success.
+  /// Throws [ApiException] on failure (or if 2FA verification is required).
+  static Future<UserModel> login(String email, String password) async {
+    try {
+      final outcome = await loginWithTwoFactor(email, password);
+      if (outcome.requires2fa || outcome.authResult == null) {
+        throw const ApiException(
+          statusCode: 403,
+          message: 'Two-factor authentication required',
+        );
+      }
+      return await persistAuthenticatedResult(outcome.authResult!);
+    } on BnxTwoFactorException catch (e) {
+      throw ApiException(statusCode: e.statusCode, message: e.message);
+    }
   }
 
   // ── Logout ────────────────────────────────────────────────────────────────
