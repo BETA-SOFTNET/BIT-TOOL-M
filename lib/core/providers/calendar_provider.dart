@@ -109,7 +109,11 @@ class CalendarProvider extends ChangeNotifier {
   /// Handles account switching and data isolation.
   void updateAuth(AuthProvider authProvider) {
     _authProvider = authProvider;
-    final newUserId = authProvider.user?.id.toString();
+    final user = authProvider.user;
+    final emailKey = user?.email.trim().toLowerCase();
+    final newUserId = (emailKey != null && emailKey.isNotEmpty)
+        ? emailKey
+        : user?.id.toString();
 
     if (!authProvider.isAuthenticated || newUserId == null) {
       if (_currentUserId != null || _events.isNotEmpty) {

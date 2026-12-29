@@ -144,7 +144,11 @@ class ContactsProvider extends ChangeNotifier {
   /// Clears in-memory contacts immediately if the active user changes or signs out.
   void updateAuth(AuthProvider auth) {
     _authProvider = auth;
-    final newUserId = auth.user?.id.toString();
+    final user = auth.user;
+    final emailKey = user?.email.trim().toLowerCase();
+    final newUserId = (emailKey != null && emailKey.isNotEmpty)
+        ? emailKey
+        : user?.id.toString();
 
     if (!auth.isAuthenticated || newUserId == null) {
       if (_currentUserId != null || _contacts.isNotEmpty) {

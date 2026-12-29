@@ -99,11 +99,13 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     });
   }
 
+  final Set<String> _avatarFetchAttemptedEmails = <String>{};
+  final ApiClient _avatarApiClient = ApiClient();
+
   Future<List<Map<String, dynamic>>> _loadSavedAccountsWithAvatars() async {
     final accounts = await TokenService.getSavedAccountsFromRegistry();
-    final enriched = <Map<String, dynamic>>[];
 
-    for (final acc in accounts) {
+    final futures = accounts.map((acc) async {
       final email = (acc['email']?.toString() ?? '').trim().toLowerCase();
       var avatarUrl = (acc['avatarUrl']?.toString() ?? '').trim();
 
@@ -114,14 +116,16 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         }
       }
 
-      if (avatarUrl.isEmpty && email.isNotEmpty) {
+      if (avatarUrl.isEmpty &&
+          email.isNotEmpty &&
+          !_avatarFetchAttemptedEmails.contains(email)) {
         final token = (acc['accessToken']?.toString() ?? '').trim();
         if (token.isNotEmpty && token != 'mock_sso_token') {
+          _avatarFetchAttemptedEmails.add(email);
           try {
-            final raw = await ApiClient().get(
-              ApiConfig.currentUserUri,
-              token: token,
-            );
+            final raw = await _avatarApiClient
+                .get(ApiConfig.currentUserUri, token: token)
+                .timeout(const Duration(seconds: 3));
             if (raw is Map<String, dynamic> &&
                 raw['success'] == true &&
                 raw['data'] is Map<String, dynamic>) {
@@ -138,10 +142,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         }
       }
 
-      enriched.add({...acc, 'avatarUrl': avatarUrl});
-    }
+      return {...acc, 'avatarUrl': avatarUrl};
+    });
 
-    return enriched;
+    return Future.wait(futures);
   }
 
   Future<void> _ensureCurrentAccountInRegistry(AuthProvider? auth) async {

@@ -101,9 +101,10 @@ class AuthRepository {
 
   static Future<void> logout() async {
     try {
-      await ApiClient.post('/api/auth/logout');
+      await ApiClient.post('/api/auth/logout')
+          .timeout(const Duration(seconds: 2));
     } catch (_) {
-      // Always clear local tokens even if the server call fails
+      // Always clear local tokens even if the server call fails or times out
     } finally {
       await TokenService.clearTokens();
     }
@@ -111,7 +112,8 @@ class AuthRepository {
 
   static Future<void> logoutSpecificAccount(String email) async {
     try {
-      await ApiClient.post('/api/auth/logout');
+      await ApiClient.post('/api/auth/logout')
+          .timeout(const Duration(seconds: 2));
     } catch (_) {}
     await TokenService.removeAccountFromRegistry(email);
     await TokenService.clearTokens();

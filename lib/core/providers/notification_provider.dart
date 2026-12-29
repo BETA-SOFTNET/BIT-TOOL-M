@@ -80,7 +80,11 @@ class NotificationProvider extends ChangeNotifier {
   /// If a new account is signed in, notifications are fetched for that account.
   void updateAuth(AuthProvider auth) {
     _authProvider = auth;
-    final newUserId = auth.user?.id.toString();
+    final user = auth.user;
+    final emailKey = user?.email.trim().toLowerCase();
+    final newUserId = (emailKey != null && emailKey.isNotEmpty)
+        ? emailKey
+        : user?.id.toString();
 
     if (!auth.isAuthenticated || newUserId == null) {
       _stopPolling();
