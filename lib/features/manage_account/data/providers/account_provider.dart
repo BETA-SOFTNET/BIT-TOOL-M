@@ -280,12 +280,18 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
   AccountModel get activeAccount =>
       state.firstWhere((a) => a.isActive, orElse: () => state.first);
 
-  Future<void> switchAccount(String id, [WidgetRef? ref]) async {
+  Future<void> switchAccount(
+    String id, [
+    WidgetRef? ref,
+    bool syncSession = true,
+  ]) async {
     final cleanId = id.trim().toLowerCase();
     print('[ACCOUNT SWITCH FAST] Switching active account to: $cleanId');
 
-    // 1. Instantly update tokens locally
-    await TokenService.switchActiveAccountSession(cleanId);
+    // 1. Update tokens locally unless caller already switched the session
+    if (syncSession) {
+      await TokenService.switchActiveAccountSession(cleanId);
+    }
 
     final cached = await TokenService.getUserSettings(cleanId);
     final phone = (cached?['phoneNumber'] ?? cached?['phone'])?.toString();

@@ -21,7 +21,6 @@ import '../../features/legal/legal_document_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/manage_account/core/network/token_service.dart';
 import '../../features/manage_account/data/providers/account_provider.dart';
-import '../../features/manage_account/data/repositories/auth_repository.dart';
 import '../../features/manage_account/presentation/manage_account_screen.dart';
 import '../../features/storage/data/providers/storage_provider.dart';
 import '../auth/auth_storage.dart';
@@ -101,6 +100,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
   final Set<String> _avatarFetchAttemptedEmails = <String>{};
   final ApiClient _avatarApiClient = ApiClient();
+  List<Map<String, dynamic>> _cachedSavedAccounts = const [];
 
   Future<List<Map<String, dynamic>>> _loadSavedAccountsWithAvatars() async {
     final accounts = await TokenService.getSavedAccountsFromRegistry();
@@ -145,7 +145,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       return {...acc, 'avatarUrl': avatarUrl};
     });
 
-    return Future.wait(futures);
+    final result = await Future.wait(futures);
+    _cachedSavedAccounts = result;
+    return result;
   }
 
   Future<void> _ensureCurrentAccountInRegistry(AuthProvider? auth) async {
@@ -166,7 +168,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   }
 
   Future<void> _handleAddAnotherAccount(AuthProvider? auth) async {
-    await _ensureCurrentAccountInRegistry(auth);
+    // Persist active account in background so SignInScreen opens on the next frame
+    _ensureCurrentAccountInRegistry(auth);
     if (!mounted) return;
     final added = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => const SignInScreen()),
@@ -192,9 +195,18 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     final avatar = acc['avatarUrl']?.toString() ?? '';
     if (email.isEmpty) return;
 
+    // 1. Update UI immediately and invalidate reload state
     _reloadCoordinator.invalidateForAccountSwitch();
+    setState(() {
+      _isSwitchAccountExpanded = false;
+      _mobileNavTab = 0;
+      _mobileToolOpened = false;
+      _currentIndex = 0;
+    });
+
+    // 2. Single parallel session switch (avoid redundant double keystore writes)
     await TokenService.switchActiveAccountSession(email);
-    if (token.isNotEmpty) {
+    if (token.isNotEmpty && TokenService.cachedAccessToken != token) {
       final authStorage = auth?.authStorage ?? AuthStorage();
       await authStorage.saveToken(token);
     }
@@ -205,7 +217,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           context,
           listen: false,
         );
-        await container.read(accountsProvider.notifier).switchAccount(email);
+        await container
+            .read(accountsProvider.notifier)
+            .switchAccount(email, null, false);
         container.read(storageQuotaProvider.notifier).onAccountSwitched(email);
       } catch (_) {}
     }
@@ -224,12 +238,6 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
     if (!mounted) return;
     _refreshSavedAccounts();
-    setState(() {
-      _isSwitchAccountExpanded = false;
-      _mobileNavTab = 0;
-      _mobileToolOpened = false;
-      _currentIndex = 0;
-    });
   }
 
   Future<void> _signOutCurrentAccountOnly(AuthProvider? auth) async {
@@ -239,12 +247,38 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       return;
     }
 
-    await AuthRepository.logoutSpecificAccount(currentEmail);
-    final remaining = await TokenService.getSavedAccountsFromRegistry();
-    final next = remaining.where((a) {
+    // Capture departing account token so background revocation never wipes the next account
+    final existing = _cachedSavedAccounts.isNotEmpty
+        ? _cachedSavedAccounts
+        : await TokenService.getSavedAccountsFromRegistry();
+    final departingToken = existing
+            .firstWhere(
+              (a) =>
+                  (a['email']?.toString() ?? '').trim().toLowerCase() ==
+                  currentEmail,
+              orElse: () => const {},
+            )['accessToken']
+            ?.toString() ??
+        TokenService.cachedAccessToken ??
+        '';
+
+    await TokenService.removeAccountFromRegistry(currentEmail);
+
+    final next = existing.where((a) {
       final e = (a['email']?.toString() ?? '').trim().toLowerCase();
       return e.isNotEmpty && e != currentEmail;
     }).toList();
+    _cachedSavedAccounts = next;
+
+    if (departingToken.isNotEmpty) {
+      _avatarApiClient
+          .post(
+            ApiConfig.buildAuthUri('/api/auth/logout'),
+            token: departingToken,
+          )
+          .timeout(const Duration(seconds: 2))
+          .catchError((_) {});
+    }
 
     if (next.isNotEmpty) {
       await _switchToSavedAccount(next.first, auth);
@@ -254,6 +288,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   }
 
   Future<void> _signOutAllAccounts(AuthProvider? auth) async {
+    _cachedSavedAccounts = const [];
+    _avatarFetchAttemptedEmails.clear();
     if (mounted) {
       try {
         final container = riverpod.ProviderScope.containerOf(
@@ -263,8 +299,12 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         container.read(accountsProvider.notifier).clear();
       } catch (_) {}
     }
-    await TokenService.clearAll();
-    await auth?.signOut();
+    if (auth != null) {
+      // auth.signOut() clears both AuthStorage and TokenService.clearAll() once
+      await auth.signOut();
+    } else {
+      await TokenService.clearAll();
+    }
   }
 
   @override
@@ -3300,7 +3340,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     onTap: () {
                       setState(() {
                         _isSwitchAccountExpanded = !_isSwitchAccountExpanded;
-                        if (_isSwitchAccountExpanded) {
+                        if (_isSwitchAccountExpanded &&
+                            _cachedSavedAccounts.isEmpty) {
                           _savedAccountsFuture =
                               _loadSavedAccountsWithAvatars();
                         }
@@ -3360,10 +3401,14 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                     ),
                     const SizedBox(height: 12),
                     FutureBuilder<List<Map<String, dynamic>>>(
+                      initialData: _cachedSavedAccounts.isNotEmpty
+                          ? _cachedSavedAccounts
+                          : null,
                       future: _savedAccountsFuture ??
                           _loadSavedAccountsWithAvatars(),
                       builder: (context, snapshot) {
-                        final accounts = snapshot.data ?? [];
+                        final accounts =
+                            snapshot.data ?? _cachedSavedAccounts;
                         final currentEmail =
                             user?.email.trim().toLowerCase() ?? '';
 

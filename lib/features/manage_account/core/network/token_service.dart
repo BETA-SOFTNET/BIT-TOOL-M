@@ -330,17 +330,17 @@ class TokenService {
       final avatar = target['avatarUrl']?.toString() ?? '';
 
       if (accessToken.isNotEmpty) {
-        await saveTokens(accessToken: accessToken, refreshToken: refreshToken);
-        await _safeWrite(key: _kEmail, value: cleanEmail);
-        await _safeWrite(key: _kName, value: name);
-        if (avatar.isNotEmpty) {
-          await saveUserAvatar(cleanEmail, avatar);
-        }
-        try {
-          await AuthStorage()
+        cachedAccessToken = accessToken;
+        await Future.wait([
+          saveTokens(accessToken: accessToken, refreshToken: refreshToken),
+          _safeWrite(key: _kEmail, value: cleanEmail),
+          _safeWrite(key: _kName, value: name),
+          if (avatar.isNotEmpty) saveUserAvatar(cleanEmail, avatar),
+          AuthStorage()
               .saveToken(accessToken)
-              .timeout(const Duration(milliseconds: 500));
-        } catch (_) {}
+              .timeout(const Duration(milliseconds: 500))
+              .catchError((_) {}),
+        ]);
         print('[TOKEN SERVICE] Active session switched to: $cleanEmail');
       }
     } else {
