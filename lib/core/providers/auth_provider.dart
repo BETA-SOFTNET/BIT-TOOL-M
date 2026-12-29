@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../features/manage_account/core/network/token_service.dart';
 import '../api/api_exceptions.dart';
 import '../auth/auth_storage.dart';
+import '../auth/token_refresh_coordinator.dart';
 import '../auth/url_token_helper.dart';
 import '../models/user_model.dart';
 import '../services/user_api_service.dart';
@@ -20,19 +21,26 @@ enum AuthStatus {
 class AuthProvider extends ChangeNotifier {
   final AuthStorage _authStorage;
   final UserApiService _userApiService;
+  final TokenRefreshCoordinator _refreshCoordinator;
 
   AuthStatus _status = AuthStatus.unauthenticated;
   UserModel? _user;
   String? _errorMessage;
   bool _isInitializing = false;
   bool _isInitialized = false;
+  bool _lastFailureWasUnauthorized = false;
   Future<void>? _pendingFetch;
 
-  AuthProvider({AuthStorage? authStorage, UserApiService? userApiService})
-    : _authStorage = authStorage ?? AuthStorage(),
-      _userApiService =
-          userApiService ??
-          UserApiService(authStorage: authStorage ?? AuthStorage());
+  AuthProvider({
+    AuthStorage? authStorage,
+    UserApiService? userApiService,
+    TokenRefreshCoordinator? refreshCoordinator,
+  }) : _authStorage = authStorage ?? AuthStorage(),
+       _userApiService =
+           userApiService ??
+           UserApiService(authStorage: authStorage ?? AuthStorage()),
+       _refreshCoordinator =
+           refreshCoordinator ?? TokenRefreshCoordinator.instance;
 
   AuthStorage get authStorage => _authStorage;
   AuthStatus get status => _status;
@@ -61,6 +69,7 @@ class AuthProvider extends ChangeNotifier {
       // 1. Check for SSO token in URL redirect
       final urlToken = UrlTokenHelper.extractAndClearToken();
       if (urlToken != null && urlToken.trim().isNotEmpty) {
+        _lastFailureWasUnauthorized = false;
         await _authStorage.saveToken(urlToken.trim());
         await fetchCurrentUser();
         return;
@@ -86,6 +95,7 @@ class AuthProvider extends ChangeNotifier {
       // Do NOT auto-login any account on app startup.
       // Clear any stored token so no account is auto-authenticated on launch.
       await _authStorage.removeToken();
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.unauthenticated;
       _user = null;
       _errorMessage = null;
@@ -99,54 +109,125 @@ class AuthProvider extends ChangeNotifier {
 
   /// Fetches the authenticated user profile from GET /api/users/me.
   /// Deduplicates concurrent calls.
-  Future<void> fetchCurrentUser({bool isRetry = false}) {
+  Future<void> fetchCurrentUser({
+    bool isRetry = false,
+    bool forceRefresh = false,
+  }) {
     if (_pendingFetch != null) {
       return _pendingFetch!;
     }
 
-    _pendingFetch = _executeFetchCurrentUser();
+    _pendingFetch = _executeFetchCurrentUser(forceRefresh: forceRefresh);
     return _pendingFetch!;
   }
 
-  Future<void> _executeFetchCurrentUser() async {
+  Future<void> _executeFetchCurrentUser({bool forceRefresh = false}) async {
     _status = AuthStatus.authenticating;
     _errorMessage = null;
     notifyListeners();
 
     try {
+      if (forceRefresh) {
+        final refreshResult = await _refreshCoordinator.refresh(
+          accountKey: _user?.email,
+        );
+        if (refreshResult.isRefreshed &&
+            refreshResult.accessToken != null &&
+            refreshResult.accessToken!.isNotEmpty) {
+          await _authStorage.saveToken(refreshResult.accessToken!);
+        } else if (refreshResult.isRevoked) {
+          // Only clear stored session when refresh endpoint explicitly rejects the refresh token.
+          await signOut();
+          return;
+        } else {
+          // Transient error (timeout / offline / 5xx / missing refresh): keep tokens intact.
+          _lastFailureWasUnauthorized = true;
+          _status = AuthStatus.authenticationError;
+          _errorMessage = refreshResult.errorMessage ??
+              'Unable to restore session right now. Please try again.';
+          return;
+        }
+      }
+
       final fetchedUser = await _userApiService.getCurrentUser();
       _user = fetchedUser;
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticated;
       _errorMessage = null;
     } on UnauthorizedException catch (e) {
-      // Do NOT wipe stored tokens on transient/feature 401; preserve session for retry.
       if (_user != null) {
+        // Keep active authenticated user intact on transient/feature 401.
         _status = AuthStatus.authenticated;
         _errorMessage = null;
-      } else {
-        _status = AuthStatus.authenticationError;
-        _errorMessage = e.message;
+        return;
       }
+
+      _lastFailureWasUnauthorized = true;
+
+      // Expired access token on cold start/restore: attempt silent single-flight refresh once
+      // before surfacing "Unable to restore session".
+      if (!forceRefresh) {
+        final refreshResult = await _refreshCoordinator.refresh();
+        if (refreshResult.isRefreshed &&
+            refreshResult.accessToken != null &&
+            refreshResult.accessToken!.isNotEmpty) {
+          await _authStorage.saveToken(refreshResult.accessToken!);
+          try {
+            final fetchedUser = await _userApiService.getCurrentUser();
+            _user = fetchedUser;
+            _lastFailureWasUnauthorized = false;
+            _status = AuthStatus.authenticated;
+            _errorMessage = null;
+            return;
+          } catch (retryError) {
+            _lastFailureWasUnauthorized = retryError is UnauthorizedException;
+            _status = AuthStatus.authenticationError;
+            _errorMessage = retryError is ApiException
+                ? retryError.message
+                : 'Unable to connect to Bit tool services right now.';
+            return;
+          }
+        }
+        if (refreshResult.isRevoked) {
+          // Refresh token explicitly rejected/revoked -> clear session and show Login.
+          await signOut();
+          return;
+        }
+        // Transient error (offline / timeout / 5xx): keep stored tokens intact for Retry.
+        _status = AuthStatus.authenticationError;
+        _errorMessage = refreshResult.errorMessage ?? e.message;
+        return;
+      }
+
+      // Do NOT wipe stored tokens here; preserve session for retry.
+      _status = AuthStatus.authenticationError;
+      _errorMessage = e.message;
     } on ForbiddenException catch (e) {
       // 403: Preserve token, display permission error
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticationError;
       _errorMessage = e.message;
     } on ServerException catch (e) {
       // 500-504: Friendly server error with retry
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticationError;
       _errorMessage = e.message;
     } on NetworkException catch (e) {
       // Connection failure with retry
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticationError;
       _errorMessage = e.message;
     } on RequestTimeoutException catch (e) {
       // Timeout with retry
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticationError;
       _errorMessage = e.message;
     } on ApiException catch (e) {
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticationError;
       _errorMessage = e.message;
     } catch (_) {
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticationError;
       _errorMessage = 'Unable to connect to Bit tool services right now.';
     } finally {
@@ -155,9 +236,21 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Retries fetching the current user profile.
+  /// Retries session restoration. When the prior failure was an unauthorized
+  /// / expired-token error (or the stored JWT is expired/expiring), explicitly
+  /// forces a single-flight token refresh before re-fetching the user profile
+  /// instead of re-sending the expired access token.
   Future<void> retry() async {
-    await fetchCurrentUser(isRetry: true);
+    bool shouldForceRefresh = _lastFailureWasUnauthorized;
+    if (!shouldForceRefresh) {
+      final token = await _authStorage.getToken();
+      if (token != null &&
+          token.trim().isNotEmpty &&
+          TokenRefreshCoordinator.isTokenExpiringSoon(token.trim())) {
+        shouldForceRefresh = true;
+      }
+    }
+    await fetchCurrentUser(isRetry: true, forceRefresh: shouldForceRefresh);
   }
 
   /// Authenticates using email and password.
@@ -173,6 +266,7 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       _user = user;
+      _lastFailureWasUnauthorized = false;
       _status = AuthStatus.authenticated;
       _errorMessage = null;
       notifyListeners();
@@ -219,6 +313,7 @@ class AuthProvider extends ChangeNotifier {
   /// Directly sets an authenticated user (e.g. after login response) and marks initialized.
   void setAuthenticatedUser(UserModel user) {
     _user = user;
+    _lastFailureWasUnauthorized = false;
     _status = AuthStatus.authenticated;
     _errorMessage = null;
     _isInitialized = true;
@@ -255,6 +350,7 @@ class AuthProvider extends ChangeNotifier {
       await TokenService.clearAll();
     } catch (_) {}
     _user = null;
+    _lastFailureWasUnauthorized = false;
     _status = AuthStatus.unauthenticated;
     _errorMessage = null;
     notifyListeners();

@@ -114,6 +114,16 @@ class TokenRefreshCoordinator {
         accessToken: accessToken,
         refreshToken: existingRefresh,
       );
+      final email = await TokenService.getUserEmail();
+      if (email != null && email.trim().isNotEmpty) {
+        final name = await TokenService.getUserName() ?? email.split('@').first;
+        await TokenService.saveAccountToRegistry(
+          email: email,
+          name: name,
+          accessToken: accessToken,
+          refreshToken: existingRefresh,
+        );
+      }
     } catch (_) {}
   }
 

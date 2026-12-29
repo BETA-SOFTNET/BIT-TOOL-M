@@ -405,8 +405,28 @@ class TokenService {
     }
   }
 
-  static Future<String?> getRefreshToken() async =>
-      _safeRead(key: _kRefresh);
+  static Future<String?> getRefreshToken() async {
+    final direct = await _safeRead(key: _kRefresh);
+    if (direct != null && direct.trim().isNotEmpty) {
+      return direct.trim();
+    }
+    try {
+      final email = await getUserEmail();
+      if (email != null && email.isNotEmpty) {
+        final accounts = await getSavedAccountsFromRegistry();
+        for (final acc in accounts) {
+          if (acc['email']?.toString().trim().toLowerCase() == email) {
+            final regRefresh = acc['refreshToken']?.toString().trim() ?? '';
+            if (regRefresh.isNotEmpty) {
+              await _safeWrite(key: _kRefresh, value: regRefresh);
+              return regRefresh;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 
   static Future<String?> getUserEmail() async {
     final email = await _safeRead(key: _kEmail);
