@@ -44,7 +44,8 @@ class ManageAccountScreen extends ConsumerStatefulWidget {
 
 class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   late int _selectedTab;
-  int _homeSubPage = 0; // 0 = Overview grid, 1 = Emails & Identities, 2 = Data & Privacy, 3 = Signing in to BNX
+  int _homeSubPage =
+      0; // 0 = Overview grid, 1 = Emails & Identities, 2 = Data & Privacy, 3 = Signing in to BNX
   bool _isLoading = false;
 
   // Personal Info local state
@@ -113,13 +114,18 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     _currentActiveEmail = widget.initialEmail?.trim().toLowerCase();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.initialEmail != null && widget.initialEmail!.trim().isNotEmpty) {
-        ref.read(accountsProvider.notifier).syncWithUser(
-          email: widget.initialEmail!.trim(),
-          name: widget.initialName?.trim() ?? widget.initialEmail!.split('@').first,
-          avatarUrl: widget.initialAvatarUrl,
-          accountType: widget.initialAccountType,
-        );
+      if (widget.initialEmail != null &&
+          widget.initialEmail!.trim().isNotEmpty) {
+        ref
+            .read(accountsProvider.notifier)
+            .syncWithUser(
+              email: widget.initialEmail!.trim(),
+              name:
+                  widget.initialName?.trim() ??
+                  widget.initialEmail!.split('@').first,
+              avatarUrl: widget.initialAvatarUrl,
+              accountType: widget.initialAccountType,
+            );
       }
       _loadAccountData(widget.initialEmail);
     });
@@ -196,7 +202,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Verification link sent to $emailStr. Please check your inbox.'),
+              content: Text(
+                'Verification link sent to $emailStr. Please check your inbox.',
+              ),
               backgroundColor: const Color(0xFF1E8E3E),
               behavior: SnackBarBehavior.floating,
             ),
@@ -240,8 +248,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) {
           final surfaceColor = isDark ? const Color(0xFF23262B) : Colors.white;
-          final borderColor =
-              isDark ? const Color(0xFF383C44) : const Color(0xFFE2E4E8);
+          final borderColor = isDark
+              ? const Color(0xFF383C44)
+              : const Color(0xFFE2E4E8);
 
           return Dialog(
             backgroundColor: surfaceColor,
@@ -271,7 +280,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : const Color(0xFF202124),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF202124),
                             ),
                           ),
                         ),
@@ -286,7 +297,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       'Enter your current password and a new password to keep your account secure.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                        color: isDark
+                            ? Colors.white60
+                            : const Color(0xFF5F6368),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -297,11 +310,14 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                         labelText: 'Current Password',
                         suffixIcon: IconButton(
                           icon: Icon(
-                            obscureCurrent ? Icons.visibility_off : Icons.visibility,
+                            obscureCurrent
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                             size: 20,
                           ),
-                          onPressed: () =>
-                              setDialogState(() => obscureCurrent = !obscureCurrent),
+                          onPressed: () => setDialogState(
+                            () => obscureCurrent = !obscureCurrent,
+                          ),
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -316,7 +332,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                         labelText: 'New Password',
                         suffixIcon: IconButton(
                           icon: Icon(
-                            obscureNew ? Icons.visibility_off : Icons.visibility,
+                            obscureNew
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                             size: 20,
                           ),
                           onPressed: () =>
@@ -351,55 +369,64 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                             child: const Text('Cancel'),
                           ),
                           FilledButton(
-                          onPressed: isSubmitting
-                              ? null
-                              : () async {
-                                  final oldP = currentPassController.text;
-                                  final newP = newPassController.text;
-                                  if (oldP.isEmpty || newP.isEmpty) {
-                                    setDialogState(() {
-                                      errorMessage = 'Please fill both password fields.';
-                                    });
-                                    return;
-                                  }
-                                  setDialogState(() {
-                                    isSubmitting = true;
-                                    errorMessage = null;
-                                  });
-                                  final messenger = ScaffoldMessenger.of(context);
-                                  try {
-                                    await UserRepository.changePassword(oldP, newP);
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    if (mounted) {
-                                      messenger.showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Password updated successfully!'),
-                                          backgroundColor: Color(0xFF1E8E3E),
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    final oldP = currentPassController.text;
+                                    final newP = newPassController.text;
+                                    if (oldP.isEmpty || newP.isEmpty) {
+                                      setDialogState(() {
+                                        errorMessage =
+                                            'Please fill both password fields.';
+                                      });
+                                      return;
                                     }
-                                  } catch (e) {
                                     setDialogState(() {
-                                      isSubmitting = false;
-                                      errorMessage = 'Failed to update password: $e';
+                                      isSubmitting = true;
+                                      errorMessage = null;
                                     });
-                                  }
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF1A73E8),
+                                    final messenger = ScaffoldMessenger.of(
+                                      context,
+                                    );
+                                    try {
+                                      await UserRepository.changePassword(
+                                        oldP,
+                                        newP,
+                                      );
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                      if (mounted) {
+                                        messenger.showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Password updated successfully!',
+                                            ),
+                                            backgroundColor: Color(0xFF1E8E3E),
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      setDialogState(() {
+                                        isSubmitting = false;
+                                        errorMessage =
+                                            'Failed to update password: $e';
+                                      });
+                                    }
+                                  },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF1A73E8),
+                            ),
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text('Update Password'),
                           ),
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text('Update Password'),
-                        ),
                         ],
                       ),
                     ),
@@ -549,8 +576,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
 
         // Also sync active account model fields if returned in settings
         final activeAcc = ref.read(activeAccountProvider);
-        final phone =
-            (settings['phoneNumber'] ?? settings['phone'])?.toString();
+        final phone = (settings['phoneNumber'] ?? settings['phone'])
+            ?.toString();
         final recEmail = settings['recoveryEmail']?.toString();
         DateTime? dob;
         final rawDob = settings['dob'] ?? settings['birthday'];
@@ -562,7 +589,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             (recEmail != null && recEmail.isNotEmpty) ||
             dob != null ||
             (name != null && name.isNotEmpty)) {
-          ref.read(accountsProvider.notifier).updateAccountFields(
+          ref
+              .read(accountsProvider.notifier)
+              .updateAccountFields(
                 activeAcc.id,
                 phone: phone,
                 recoveryEmail: recEmail,
@@ -621,187 +650,6 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     }
   }
 
-  /// 5.2 Create New Mailbox / Alias (POST /api/emails/create)
-  void _openCreateMailboxDialog(bool isDark) {
-    final nameCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    bool obscure = true;
-    bool isSubmitting = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final surfaceColor = isDark ? const Color(0xFF23262B) : Colors.white;
-          final borderColor =
-              isDark ? const Color(0xFF383C44) : const Color(0xFFE2E4E8);
-
-          return Dialog(
-            backgroundColor: surfaceColor,
-            elevation: 12,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: borderColor, width: 1),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Create New Mailbox / Alias',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  isDark ? Colors.white : const Color(0xFF202124),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 20),
-                          onPressed: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Create a new linked mailbox identity for your account.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color:
-                            isDark ? Colors.white60 : const Color(0xFF5F6368),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Mailbox Name / Prefix',
-                        hintText: 'e.g. support or ashwin_work',
-                        suffixText: '@bnxmail.com',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: passCtrl,
-                      obscureText: obscure,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        hintText: 'Enter secure password',
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            obscure ? Icons.visibility_off : Icons.visibility,
-                            size: 20,
-                          ),
-                          onPressed: () =>
-                              setDialogState(() => obscure = !obscure),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.end,
-                        spacing: 8,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                          onPressed: isSubmitting
-                              ? null
-                              : () async {
-                                  final name = nameCtrl.text.trim();
-                                  final pass = passCtrl.text.trim();
-                                  if (name.isEmpty || pass.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Please fill all fields'),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                    return;
-                                  }
-                                  setDialogState(() => isSubmitting = true);
-                                  final messenger = ScaffoldMessenger.of(context);
-                                  try {
-                                    await UserRepository.createMailbox(
-                                      emailName: name,
-                                      password: pass,
-                                    );
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    if (mounted) {
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                              'Mailbox "$name@bnxmail.com" created successfully'),
-                                          backgroundColor:
-                                              const Color(0xFF1E8E3E),
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
-                                      await _loadConnectedEmails();
-                                    }
-                                  } catch (e) {
-                                    setDialogState(() => isSubmitting = false);
-                                    if (mounted) {
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content:
-                                              Text('Failed to create mailbox: $e'),
-                                          backgroundColor: Colors.redAccent,
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
-                                    }
-                                  }
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF1A73E8),
-                          ),
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text('Create Mailbox'),
-                        ),
-                      ],
-                    ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-      ),
-    );
-  }
 
   /// 5.5 List Sub-ID Accounts (GET /api/subid/list)
   Future<void> _loadSubIds() async {
@@ -885,7 +733,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
               ? 'data:$mime;base64,${base64Encode(fileBytes)}'
               : (filePath ?? '');
 
-          await ref.read(accountsProvider.notifier).updateAvatar(
+          await ref
+              .read(accountsProvider.notifier)
+              .updateAvatar(
                 accountId,
                 localPreviewUri,
                 bytes: fileBytes,
@@ -951,9 +801,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     if (confirmed == true) {
       setState(() => _isLoading = true);
       try {
-        await ref
-            .read(accountsProvider.notifier)
-            .removeAvatar(accountId);
+        await ref.read(accountsProvider.notifier).removeAvatar(accountId);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -996,9 +844,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final allAccounts = ref.watch(accountsProvider);
     final rawAccount = ref.watch(activeAccountProvider);
 
-    final targetEmail = _currentActiveEmail ?? rawAccount.email.trim().toLowerCase();
+    final targetEmail =
+        _currentActiveEmail ?? rawAccount.email.trim().toLowerCase();
     final AccountModel account;
-    if (targetEmail.isNotEmpty && rawAccount.email.trim().toLowerCase() != targetEmail) {
+    if (targetEmail.isNotEmpty &&
+        rawAccount.email.trim().toLowerCase() != targetEmail) {
       final found = allAccounts.firstWhere(
         (a) => a.email.trim().toLowerCase() == targetEmail,
         orElse: () => AccountModel(
@@ -1025,10 +875,12 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
-    final bool isMobileDevice = !kIsWeb &&
+    final bool isMobileDevice =
+        !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
-    final isMobile = isMobileDevice ||
+    final isMobile =
+        isMobileDevice ||
         (screenWidth < 800 &&
             defaultTargetPlatform != TargetPlatform.macOS &&
             defaultTargetPlatform != TargetPlatform.windows);
@@ -1036,7 +888,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final bgColor = isDark ? const Color(0xFF1E2022) : Colors.white;
 
     return PopScope(
-      canPop: !isMobile ||
+      canPop:
+          !isMobile ||
           (_homeSubPage == 0 &&
               _selectedTab == 0 &&
               Navigator.of(context).canPop()),
@@ -1099,8 +952,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final displayName = (account.name.isNotEmpty && account.id != 'loading')
         ? account.name
         : (widget.initialName?.isNotEmpty == true
-            ? widget.initialName!
-            : (account.email.isNotEmpty ? account.email.split('@').first : 'User'));
+              ? widget.initialName!
+              : (account.email.isNotEmpty
+                    ? account.email.split('@').first
+                    : 'User'));
 
     return Container(
       height: 64,
@@ -1303,7 +1158,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white54 : const Color(0xFF70757A),
+                        color: isDark
+                            ? Colors.white54
+                            : const Color(0xFF70757A),
                         letterSpacing: 0.3,
                       ),
                     ),
@@ -1314,20 +1171,29 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       onTap: () async {
                         Navigator.pop(context);
                         setState(() {
-                          _currentActiveEmail = other.email.trim().toLowerCase();
+                          _currentActiveEmail = other.email
+                              .trim()
+                              .toLowerCase();
                         });
-                        await ref.read(accountsProvider.notifier).switchAccount(other.id, ref);
+                        await ref
+                            .read(accountsProvider.notifier)
+                            .switchAccount(other.id, ref);
                         if (mounted) {
                           _loadAccountData(other.email);
                         }
                       },
                       borderRadius: BorderRadius.circular(8),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 4,
+                        ),
                         child: Row(
                           children: [
                             AvatarWidget(
-                              name: other.name.isNotEmpty ? other.name : other.email,
+                              name: other.name.isNotEmpty
+                                  ? other.name
+                                  : other.email,
                               avatarUrl: other.avatarUrl,
                               size: 32,
                               fontSize: 14,
@@ -1345,7 +1211,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white : const Color(0xFF202124),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF202124),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1354,7 +1222,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                     other.email,
                                     style: TextStyle(
                                       fontSize: 11.5,
-                                      color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                                      color: isDark
+                                          ? Colors.white60
+                                          : const Color(0xFF5F6368),
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1390,13 +1260,18 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                   },
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.add,
                           size: 19,
-                          color: isDark ? Colors.white : const Color(0xFF202124),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF202124),
                         ),
                         const SizedBox(width: 12),
                         Text(
@@ -1404,7 +1279,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF202124),
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF202124),
                           ),
                         ),
                       ],
@@ -1421,13 +1298,18 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                   },
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.logout_rounded,
                           size: 19,
-                          color: isDark ? Colors.white : const Color(0xFF202124),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF202124),
                         ),
                         const SizedBox(width: 12),
                         Text(
@@ -1435,7 +1317,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? Colors.white : const Color(0xFF202124),
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF202124),
                           ),
                         ),
                       ],
@@ -1541,15 +1425,12 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                   decoration: BoxDecoration(
                     color: isSelected
                         ? (isDark
-                            ? const Color(0xFF1A73E8).withValues(alpha: 0.15)
-                            : const Color(0xFFE8F0FE))
+                              ? const Color(0xFF1A73E8).withValues(alpha: 0.15)
+                              : const Color(0xFFE8F0FE))
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
                     border: isSelected
-                        ? Border.all(
-                            color: const Color(0xFF1A73E8),
-                            width: 1.5,
-                          )
+                        ? Border.all(color: const Color(0xFF1A73E8), width: 1.5)
                         : null,
                   ),
                   padding: const EdgeInsets.symmetric(
@@ -1564,8 +1445,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                         color: isSelected
                             ? const Color(0xFF1A73E8)
                             : (isDark
-                                ? Colors.white60
-                                : const Color(0xFF5F6368)),
+                                  ? Colors.white60
+                                  : const Color(0xFF5F6368)),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -1579,8 +1460,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                             color: isSelected
                                 ? const Color(0xFF1A73E8)
                                 : (isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF3C4043)),
+                                      ? Colors.white70
+                                      : const Color(0xFF3C4043)),
                             height: 1.25,
                           ),
                         ),
@@ -1614,8 +1495,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w400,
-                      color:
-                          isDark ? Colors.white70 : const Color(0xFF3C4043),
+                      color: isDark ? Colors.white70 : const Color(0xFF3C4043),
                     ),
                   ),
                 ],
@@ -1681,8 +1561,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? (isDark
-                          ? const Color(0xFF1A73E8).withValues(alpha: 0.2)
-                          : const Color(0xFFE8F0FE))
+                            ? const Color(0xFF1A73E8).withValues(alpha: 0.2)
+                            : const Color(0xFFE8F0FE))
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(20),
                   border: isSelected
@@ -1701,22 +1581,21 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       size: 16,
                       color: isSelected
                           ? const Color(0xFF1A73E8)
-                          : (isDark
-                              ? Colors.white60
-                              : const Color(0xFF5F6368)),
+                          : (isDark ? Colors.white60 : const Color(0xFF5F6368)),
                     ),
                     const SizedBox(width: 8),
                     Text(
                       singleLineTitle,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                         color: isSelected
                             ? const Color(0xFF1A73E8)
                             : (isDark
-                                ? Colors.white70
-                                : const Color(0xFF3C4043)),
+                                  ? Colors.white70
+                                  : const Color(0xFF3C4043)),
                       ),
                     ),
                   ],
@@ -1801,8 +1680,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final emailAddress = account.email.isNotEmpty
         ? account.email
         : (widget.initialEmail?.isNotEmpty == true
-            ? widget.initialEmail!
-            : 'No email address');
+              ? widget.initialEmail!
+              : 'No email address');
 
     // Card 1: Emails & Identities -> Navigates to Screenshot 1 ("Your Email Identities")
     final card1 = _buildHomeCard(
@@ -1842,7 +1721,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         ),
       ),
       actionLabel: 'Manage your emails',
-      onAction: () => setState(() => _homeSubPage = 1),
+      onAction: () {
+        setState(() => _homeSubPage = 1);
+        _loadConnectedEmails();
+      },
     );
 
     // Card 2: Privacy & personalization -> Navigates to Screenshot 2 ("Data & privacy")
@@ -1905,16 +1787,22 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       },
     );
 
-    final double quotaFraction = _storageQuota?.fraction ??
+    final double quotaFraction =
+        _storageQuota?.fraction ??
         (account.storageLimit != null && account.storageLimit! > 0
-            ? ((account.storageUsed ?? 0) / account.storageLimit!).clamp(0.0, 1.0)
+            ? ((account.storageUsed ?? 0) / account.storageLimit!).clamp(
+                0.0,
+                1.0,
+              )
             : 0.0);
 
     final String quotaText = _storageQuota != null
         ? '${_storageQuota!.usedFormatted} of ${_storageQuota!.limitFormatted} used'
         : (account.storageLimit != null && account.storageLimit! > 0
-            ? '${StorageQuota.formatBytes((account.storageUsed ?? 0).toInt())} of ${StorageQuota.formatBytes(account.storageLimit!.toInt())} used'
-            : (_isLoadingStorageQuota ? 'Loading storage...' : '0 B of 5 GB used'));
+              ? '${StorageQuota.formatBytes((account.storageUsed ?? 0).toInt())} of ${StorageQuota.formatBytes(account.storageLimit!.toInt())} used'
+              : (_isLoadingStorageQuota
+                    ? 'Loading storage...'
+                    : '0 B of 5 GB used'));
 
     // Card 4: Account storage -> Navigates to "Account storage" tab (Storage page)
     final card4 = _buildHomeCard(
@@ -1973,21 +1861,13 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             children: [
               Expanded(
                 child: Column(
-                  children: [
-                    card1,
-                    const SizedBox(height: 24),
-                    card3,
-                  ],
+                  children: [card1, const SizedBox(height: 24), card3],
                 ),
               ),
               const SizedBox(width: 24),
               Expanded(
                 child: Column(
-                  children: [
-                    card2,
-                    const SizedBox(height: 24),
-                    card4,
-                  ],
+                  children: [card2, const SizedBox(height: 24), card4],
                 ),
               ),
             ],
@@ -2010,8 +1890,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final effectiveName = (account.name.isNotEmpty && account.id != 'loading')
         ? account.name
         : (widget.initialName?.isNotEmpty == true
-            ? widget.initialName!
-            : (account.email.isNotEmpty ? account.email.split('@').first : 'User'));
+              ? widget.initialName!
+              : (account.email.isNotEmpty
+                    ? account.email.split('@').first
+                    : 'User'));
 
     final firstName = effectiveName.split(' ').first;
 
@@ -2115,8 +1997,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final fallbackEmail = account.email.isNotEmpty
         ? account.email
         : (widget.initialEmail?.isNotEmpty == true
-            ? widget.initialEmail!
-            : 'No email address');
+              ? widget.initialEmail!
+              : 'No email address');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -2140,95 +2022,24 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title and Add Mailbox action row
-                if (isMobile)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Your Email Identities',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : const Color(0xFF202124),
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Your primary email is used for account-related notifications and as your default identity.',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: () => _openCreateMailboxDialog(isDark),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: const Text(
-                          'Add Mailbox',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1A73E8),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Your Email Identities',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : const Color(0xFF202124),
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Your primary email is used for account-related notifications and as your default identity.',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton.icon(
-                        onPressed: () => _openCreateMailboxDialog(isDark),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: const Text(
-                          'Add Mailbox',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1A73E8),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                        ),
-                      ),
-                    ],
+                // Title & Subtitle
+                Text(
+                  'Your Email Identities',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : const Color(0xFF202124),
+                    letterSpacing: -0.2,
                   ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Your primary email is used for account-related notifications and as your default identity.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                  ),
+                ),
                 const SizedBox(height: 16),
 
                 if (_isLoadingEmails)
@@ -2243,14 +2054,15 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                     ),
                   ),
 
-                // Connected emails list from Section 5.1
+                // Connected emails list from GET /api/users/me -> mailboxes
                 if (_connectedEmails.isNotEmpty) ...[
                   ..._connectedEmails.map((item) {
                     final isPrimary = item['isPrimary'] == true;
-                    final emailStr = item['email']?.toString() ??
+                    final emailStr =
+                        item['email']?.toString() ??
                         item['emailName']?.toString() ??
                         fallbackEmail;
-                    final emailId = item['id'];
+                    final emailId = item['emailId'] ?? item['id'];
 
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -2259,34 +2071,21 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                         decoration: BoxDecoration(
                           color: isPrimary
                               ? (isDark
-                                  ? const Color(0xFF1B2A4A)
-                                  : const Color(0xFFE8F2FD))
+                                    ? const Color(0xFF1B2A4A)
+                                    : const Color(0xFFE8F2FD))
                               : (isDark
-                                  ? const Color(0xFF1E2124)
-                                  : const Color(0xFFF8F9FA)),
+                                    ? const Color(0xFF1E2124)
+                                    : const Color(0xFFF8F9FA)),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border(
-                            left: BorderSide(
-                              color: isPrimary
-                                  ? const Color(0xFF1A73E8)
-                                  : (isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0)),
-                              width: isPrimary ? 4 : 1,
-                            ),
-                            top: BorderSide(
-                              color: isPrimary
-                                  ? (isDark ? const Color(0xFF2A3B5C) : const Color(0xFFD3E3FD))
-                                  : (isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0)),
-                            ),
-                            right: BorderSide(
-                              color: isPrimary
-                                  ? (isDark ? const Color(0xFF2A3B5C) : const Color(0xFFD3E3FD))
-                                  : (isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0)),
-                            ),
-                            bottom: BorderSide(
-                              color: isPrimary
-                                  ? (isDark ? const Color(0xFF2A3B5C) : const Color(0xFFD3E3FD))
-                                  : (isDark ? const Color(0xFF3C4043) : const Color(0xFFDADCE0)),
-                            ),
+                          border: Border.all(
+                            color: isPrimary
+                                ? (isDark
+                                      ? const Color(0xFF2A3B5C)
+                                      : const Color(0xFF93C5FD))
+                                : (isDark
+                                      ? const Color(0xFF3C4043)
+                                      : const Color(0xFFDADCE0)),
+                            width: isPrimary ? 1.5 : 1,
                           ),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -2299,7 +2098,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF24272B) : Colors.white,
+                                color: isDark
+                                    ? const Color(0xFF24272B)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: isDark
@@ -2334,7 +2135,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    isPrimary ? 'Primary email' : 'Connected mailbox / alias',
+                                    isPrimary ? 'Primary email' : 'Secondary email',
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       color: isDark
@@ -2371,22 +2172,39 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                 runSpacing: 6,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  if (item['isVerified'] == false || item['verified'] == false)
+                                  if (item['isVerified'] == false ||
+                                      item['verified'] == false)
                                     OutlinedButton(
-                                      onPressed: emailId != null && !_isVerifyingEmail
-                                          ? () => _initiateEmailVerification(emailId, emailStr)
+                                      onPressed:
+                                          emailId != null && !_isVerifyingEmail
+                                          ? () => _initiateEmailVerification(
+                                              emailId,
+                                              emailStr,
+                                            )
                                           : null,
                                       style: OutlinedButton.styleFrom(
-                                        foregroundColor: const Color(0xFFE37400),
-                                        side: const BorderSide(color: Color(0xFFE37400)),
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        foregroundColor: const Color(
+                                          0xFFE37400,
+                                        ),
+                                        side: const BorderSide(
+                                          color: Color(0xFFE37400),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(16),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
                                         ),
                                       ),
                                       child: const Text(
                                         'Verify',
-                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   OutlinedButton(
@@ -2395,14 +2213,19 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                         : null,
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: const Color(0xFF1A73E8),
-                                      side: const BorderSide(color: Color(0xFF1A73E8)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                      side: const BorderSide(
+                                        color: Color(0xFF1A73E8),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                     ),
                                     child: const Text(
-                                      'Set as Primary',
+                                      'Make Primary',
                                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                                     ),
                                   ),
@@ -2422,26 +2245,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                           ? const Color(0xFF1B2A4A)
                           : const Color(0xFFE8F2FD),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border(
-                        left: const BorderSide(
-                          color: Color(0xFF1A73E8),
-                          width: 4,
-                        ),
-                        top: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF2A3B5C)
-                              : const Color(0xFFD3E3FD),
-                        ),
-                        right: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF2A3B5C)
-                              : const Color(0xFFD3E3FD),
-                        ),
-                        bottom: BorderSide(
-                          color: isDark
-                              ? const Color(0xFF2A3B5C)
-                              : const Color(0xFFD3E3FD),
-                        ),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF2A3B5C)
+                            : const Color(0xFF93C5FD),
+                        width: 1.5,
                       ),
                     ),
                     padding: const EdgeInsets.symmetric(
@@ -2454,7 +2262,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF24272B) : Colors.white,
+                            color: isDark
+                                ? const Color(0xFF24272B)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: isDark
@@ -2537,7 +2347,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'To add a new email address, you can create a mailbox alias above or register it through Bnx mail.',
+                        'To add a new email address, you must register it through the BNX Mail application.',
                         style: TextStyle(
                           fontSize: 13.5,
                           color: isDark
@@ -2844,7 +2654,12 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                       // Row 1: 2-Step Verification
                       InkWell(
                         onTap: () {
-                          final is2Fa = ref.read(settingsProvider).settings?.twoFactorEnabled ?? false;
+                          final is2Fa =
+                              ref
+                                  .read(settingsProvider)
+                                  .settings
+                                  ?.twoFactorEnabled ??
+                              false;
                           _open2FAManagement(isDark, is2Fa);
                         },
                         borderRadius: const BorderRadius.vertical(
@@ -2871,7 +2686,12 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                   children: [
                                     Builder(
                                       builder: (context) {
-                                        final is2Fa = ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
+                                        final is2Fa =
+                                            ref
+                                                .watch(settingsProvider)
+                                                .settings
+                                                ?.twoFactorEnabled ??
+                                            false;
                                         return Wrap(
                                           spacing: 8,
                                           runSpacing: 4,
@@ -2889,15 +2709,23 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                               ),
                                             ),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 2,
-                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: is2Fa
                                                     ? const Color(0xFFE6F4EA)
-                                                    : (isDark ? const Color(0xFF3C4043) : const Color(0xFFF1F3F4)),
-                                                borderRadius: BorderRadius.circular(6),
+                                                    : (isDark
+                                                          ? const Color(
+                                                              0xFF3C4043,
+                                                            )
+                                                          : const Color(
+                                                              0xFFF1F3F4,
+                                                            )),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
                                               ),
                                               child: Text(
                                                 is2Fa ? 'On' : 'Off',
@@ -2906,7 +2734,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                                   fontWeight: FontWeight.w600,
                                                   color: is2Fa
                                                       ? const Color(0xFF137333)
-                                                      : (isDark ? Colors.white70 : const Color(0xFF5F6368)),
+                                                      : (isDark
+                                                            ? Colors.white70
+                                                            : const Color(
+                                                                0xFF5F6368,
+                                                              )),
                                                 ),
                                               ),
                                             ),
@@ -2917,7 +2749,12 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                     const SizedBox(height: 3),
                                     Builder(
                                       builder: (context) {
-                                        final is2Fa = ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
+                                        final is2Fa =
+                                            ref
+                                                .watch(settingsProvider)
+                                                .settings
+                                                ?.twoFactorEnabled ??
+                                            false;
                                         return Text(
                                           is2Fa
                                               ? 'Your account is protected with 2-step verification.'
@@ -2939,12 +2776,19 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                 const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               else
                                 Builder(
                                   builder: (context) {
-                                    final is2Fa = ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
+                                    final is2Fa =
+                                        ref
+                                            .watch(settingsProvider)
+                                            .settings
+                                            ?.twoFactorEnabled ??
+                                        false;
                                     return Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 16,
@@ -3115,7 +2959,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 // Divider
                 Divider(
                   height: 1,
-                  color: isDark ? const Color(0xFF3C4043) : const Color(0xFFE8EAED),
+                  color: isDark
+                      ? const Color(0xFF3C4043)
+                      : const Color(0xFFE8EAED),
                 ),
                 const SizedBox(height: 16),
 
@@ -3159,11 +3005,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final primaryEmail = account.email.isNotEmpty
         ? account.email
         : (widget.initialEmail?.isNotEmpty == true
-            ? widget.initialEmail!
-            : 'Not set');
+              ? widget.initialEmail!
+              : 'Not set');
 
-    final recoveryEmail = (account.recoveryEmail != null &&
-            account.recoveryEmail!.isNotEmpty)
+    final recoveryEmail =
+        (account.recoveryEmail != null && account.recoveryEmail!.isNotEmpty)
         ? account.recoveryEmail!
         : 'Not set';
 
@@ -3499,9 +3345,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                             onPressed: _isLoading ? null : _removePhoto,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFFD93025),
-                              side: const BorderSide(
-                                color: Color(0xFFF28B82),
-                              ),
+                              side: const BorderSide(color: Color(0xFFF28B82)),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 10,
@@ -3592,10 +3436,11 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     final billedEmail = account.email.isNotEmpty
         ? account.email
         : (widget.initialEmail?.isNotEmpty == true
-            ? widget.initialEmail!
-            : 'No email address');
+              ? widget.initialEmail!
+              : 'No email address');
 
-    final planName = _subscriptionData?['plan_name']?.toString() ??
+    final planName =
+        _subscriptionData?['plan_name']?.toString() ??
         (_isLoadingSubscription ? 'Loading plan...' : 'Free Plan');
     final rawDays = _subscriptionData?['subscription_days_remaining'];
     final int? daysRemaining = (rawDays is num) ? rawDays.toInt() : null;
@@ -3606,7 +3451,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     if (rawSubDate != null) {
       final parsed = DateTime.tryParse(rawSubDate.toString());
       if (parsed != null) {
-        subscribedDate = '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
+        subscribedDate =
+            '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
       } else {
         subscribedDate = rawSubDate.toString();
       }
@@ -3617,7 +3463,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     if (rawDueDate != null) {
       final parsed = DateTime.tryParse(rawDueDate.toString());
       if (parsed != null) {
-        nextDueDate = '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
+        nextDueDate =
+            '${parsed.day.toString().padLeft(2, '0')}/${parsed.month.toString().padLeft(2, '0')}/${parsed.year}';
       } else {
         nextDueDate = rawDueDate.toString();
       }
@@ -3634,7 +3481,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         AvatarWidget(
           name: account.name.isNotEmpty
               ? account.name
-              : (account.email.isNotEmpty ? account.email.split('@').first : 'User'),
+              : (account.email.isNotEmpty
+                    ? account.email.split('@').first
+                    : 'User'),
           avatarUrl: account.avatarUrl,
           size: 84,
           fontSize: 34,
@@ -3760,18 +3609,18 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                             decoration: BoxDecoration(
                               color: isActive
                                   ? (isDark
-                                      ? const Color(0xFF133E24)
-                                      : Colors.white)
+                                        ? const Color(0xFF133E24)
+                                        : Colors.white)
                                   : (isDark
-                                      ? const Color(0xFF3C4043)
-                                      : const Color(0xFFF1F3F4)),
+                                        ? const Color(0xFF3C4043)
+                                        : const Color(0xFFF1F3F4)),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: isActive
                                     ? const Color(0xFF1E8E3E)
                                     : (isDark
-                                        ? const Color(0xFF5F6368)
-                                        : const Color(0xFFDADCE0)),
+                                          ? const Color(0xFF5F6368)
+                                          : const Color(0xFFDADCE0)),
                               ),
                             ),
                             child: Row(
@@ -3784,23 +3633,25 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                                   color: isActive
                                       ? const Color(0xFF1E8E3E)
                                       : (isDark
-                                          ? Colors.white70
-                                          : const Color(0xFF5F6368)),
+                                            ? Colors.white70
+                                            : const Color(0xFF5F6368)),
                                   size: 16,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
                                   isActive
                                       ? 'Active'
-                                      : (daysRemaining == 0 ? 'Expired' : 'Free'),
+                                      : (daysRemaining == 0
+                                            ? 'Expired'
+                                            : 'Free'),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                     color: isActive
                                         ? const Color(0xFF1E8E3E)
                                         : (isDark
-                                            ? Colors.white70
-                                            : const Color(0xFF5F6368)),
+                                              ? Colors.white70
+                                              : const Color(0xFF5F6368)),
                                   ),
                                 ),
                               ],
@@ -3935,7 +3786,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                         onPressed: () {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Redirecting to Cliks Business billing portal...'),
+                              content: Text(
+                                'Redirecting to Cliks Business billing portal...',
+                              ),
                               behavior: SnackBarBehavior.floating,
                             ),
                           );
@@ -4036,7 +3889,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
         AvatarWidget(
           name: account.name.isNotEmpty
               ? account.name
-              : (account.email.isNotEmpty ? account.email.split('@').first : 'User'),
+              : (account.email.isNotEmpty
+                    ? account.email.split('@').first
+                    : 'User'),
           avatarUrl: account.avatarUrl,
           size: 84,
           fontSize: 34,
@@ -4095,7 +3950,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF1A73E8),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
                   ),
@@ -4139,7 +3997,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF1A73E8),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
                   ),
@@ -4162,277 +4023,304 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
           clipBehavior: Clip.antiAlias,
           child: () {
             final tableContent = Column(
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E2124)
-                      : const Color(0xFFF8F9FA),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isDark
-                          ? const Color(0xFF3C4043)
-                          : const Color(0xFFE8EAED),
+              children: [
+                // Header
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF1E2124)
+                        : const Color(0xFFF8F9FA),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDark
+                            ? const Color(0xFF3C4043)
+                            : const Color(0xFFE8EAED),
+                      ),
                     ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        'Username',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white70 : const Color(0xFF5F6368),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        'Name',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white70 : const Color(0xFF5F6368),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'Type',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white70 : const Color(0xFF5F6368),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'Status',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white70 : const Color(0xFF5F6368),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(
-                      width: 50,
-                      child: Text(
-                        'Actions',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF5F6368),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              if (_isLoadingSubIds)
-                const Padding(
-                  padding: EdgeInsets.all(28),
-                  child: Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                ),
-
-              // Rows
-              if (!_isLoadingSubIds && _apiSubIds.isEmpty && _subIds.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Text(
-                    'No sub-IDs created yet.',
-                    style: TextStyle(
-                      color: isDark ? Colors.white60 : const Color(0xFF5F6368),
-                    ),
-                  ),
-                )
-              else if (!_isLoadingSubIds)
-                ...() {
-                  final activeList = _apiSubIds.isNotEmpty
-                      ? _apiSubIds
-                      : _subIds.map((e) => Map<String, dynamic>.from(e)).toList();
-
-                  return List.generate(activeList.length, (index) {
-                    final item = activeList[index];
-                    final isLast = index == activeList.length - 1;
-                    final username = item['username']?.toString() ??
-                        item['email']?.toString() ??
-                        '';
-                    final name = item['name']?.toString() ??
-                        ('${item['firstName'] ?? ''} ${item['lastName'] ?? ''}')
-                            .trim();
-                    final type = item['accountType']?.toString() ??
-                        item['type']?.toString() ??
-                        'MANAGED';
-                    final isApproved = item['approved'] == true;
-                    final subId = item['id'];
-
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
-                      decoration: BoxDecoration(
-                        border: isLast
-                            ? null
-                            : Border(
-                                bottom: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF3C4043)
-                                      : const Color(0xFFE8EAED),
-                                ),
-                              ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 4,
-                            child: Text(
-                              username,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF202124),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: Text(
+                          'Username',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF5F6368),
                           ),
-                          Expanded(
-                            flex: 3,
-                            child: Text(
-                              name.isNotEmpty ? name : 'Sub-Account',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF202124),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'Name',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF5F6368),
                           ),
-                          Expanded(
-                            flex: 2,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'Type',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF5F6368),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'Status',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF5F6368),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(
+                        width: 50,
+                        child: Text(
+                          'Actions',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF5F6368),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                if (_isLoadingSubIds)
+                  const Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
+
+                // Rows
+                if (!_isLoadingSubIds && _apiSubIds.isEmpty && _subIds.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      'No sub-IDs created yet.',
+                      style: TextStyle(
+                        color: isDark
+                            ? Colors.white60
+                            : const Color(0xFF5F6368),
+                      ),
+                    ),
+                  )
+                else if (!_isLoadingSubIds)
+                  ...() {
+                    final activeList = _apiSubIds.isNotEmpty
+                        ? _apiSubIds
+                        : _subIds
+                              .map((e) => Map<String, dynamic>.from(e))
+                              .toList();
+
+                    return List.generate(activeList.length, (index) {
+                      final item = activeList[index];
+                      final isLast = index == activeList.length - 1;
+                      final username =
+                          item['username']?.toString() ??
+                          item['email']?.toString() ??
+                          '';
+                      final name =
+                          item['name']?.toString() ??
+                          ('${item['firstName'] ?? ''} ${item['lastName'] ?? ''}')
+                              .trim();
+                      final type =
+                          item['accountType']?.toString() ??
+                          item['type']?.toString() ??
+                          'MANAGED';
+                      final isApproved = item['approved'] == true;
+                      final subId = item['id'];
+
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          border: isLast
+                              ? null
+                              : Border(
+                                  bottom: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF3C4043)
+                                        : const Color(0xFFE8EAED),
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                username,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
                                   color: isDark
-                                      ? const Color(0xFF1A2A4A)
-                                      : const Color(0xFFE8F0FE),
-                                  borderRadius: BorderRadius.circular(6),
+                                      ? Colors.white
+                                      : const Color(0xFF202124),
                                 ),
-                                child: Text(
-                                  type,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1A73E8),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 3,
+                              child: Text(
+                                name.isNotEmpty ? name : 'Sub-Account',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : const Color(0xFF202124),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 2,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1A2A4A)
+                                        : const Color(0xFFE8F0FE),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    type,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF1A73E8),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: isApproved
-                                  ? Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFE6F4EA),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: const Text(
-                                        'Approved',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF137333),
+                            Expanded(
+                              flex: 2,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: isApproved
+                                    ? Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
                                         ),
-                                      ),
-                                    )
-                                  : (subId != null
-                                      ? OutlinedButton(
-                                          onPressed: () =>
-                                              _approveChildAccount(subId),
-                                          style: OutlinedButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 2),
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                            side: const BorderSide(
-                                                color: Color(0xFF1A73E8)),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE6F4EA),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
                                           ),
-                                          child: const Text(
-                                            'Approve',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF1A73E8),
-                                            ),
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Active',
+                                        ),
+                                        child: const Text(
+                                          'Approved',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
                                             color: Color(0xFF137333),
-                                            fontWeight: FontWeight.w600,
                                           ),
-                                        )),
-                            ),
-                          ),
-                          SizedBox(
-                            width: 50,
-                            child: IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 19,
-                                color: Color(0xFF5F6368),
+                                        ),
+                                      )
+                                    : (subId != null
+                                          ? OutlinedButton(
+                                              onPressed: () =>
+                                                  _approveChildAccount(subId),
+                                              style: OutlinedButton.styleFrom(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                side: const BorderSide(
+                                                  color: Color(0xFF1A73E8),
+                                                ),
+                                              ),
+                                              child: const Text(
+                                                'Approve',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF1A73E8),
+                                                ),
+                                              ),
+                                            )
+                                          : const Text(
+                                              'Active',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF137333),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            )),
                               ),
-                              tooltip: 'Delete Sub-ID',
-                              onPressed: () => _confirmDeleteSubId(item),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  });
-                }(),
+                            SizedBox(
+                              width: 50,
+                              child: IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 19,
+                                  color: Color(0xFF5F6368),
+                                ),
+                                tooltip: 'Delete Sub-ID',
+                                onPressed: () => _confirmDeleteSubId(item),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    });
+                  }(),
               ],
             );
             return isMobile
                 ? SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
-                    child: SizedBox(
-                      width: 580,
-                      child: tableContent,
-                    ),
+                    child: SizedBox(width: 580, child: tableContent),
                   )
                 : tableContent;
           }(),
@@ -4452,8 +4340,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
           _loadSubIds();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content:
-                  Text('Sub-ID ${newSubId['username']} created successfully'),
+              content: Text(
+                'Sub-ID ${newSubId['username']} created successfully',
+              ),
               behavior: SnackBarBehavior.floating,
               backgroundColor: const Color(0xFF1E8E3E),
             ),
@@ -4466,7 +4355,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   void _confirmDeleteSubId(Map<String, dynamic> item) async {
     final rawId = item['id'];
     final id = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
-    final username = item['username']?.toString() ??
+    final username =
+        item['username']?.toString() ??
         item['email']?.toString() ??
         'this Sub-ID';
 
@@ -4477,8 +4367,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
     if (id == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content:
-              Text('Unable to delete this Sub-ID because its ID is missing.'),
+          content: Text(
+            'Unable to delete this Sub-ID because its ID is missing.',
+          ),
           backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
@@ -4558,7 +4449,8 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   // ═══════════════════════════════════════════════════════════════════════════
   // ignore: unused_element
   Widget _buildB2AuthTab(AccountModel account, bool isDark, bool isMobile) {
-    final is2Fa = ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
+    final is2Fa =
+        ref.watch(settingsProvider).settings?.twoFactorEnabled ?? false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4584,7 +4476,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                     decoration: BoxDecoration(
                       color: is2Fa
                           ? const Color(0xFFE6F4EA)
-                          : (isDark ? const Color(0xFF3C4043) : const Color(0xFFF1F3F4)),
+                          : (isDark
+                                ? const Color(0xFF3C4043)
+                                : const Color(0xFFF1F3F4)),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -4610,7 +4504,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Passkeys are synchronized with your device security settings.'),
+                    content: Text(
+                      'Passkeys are synchronized with your device security settings.',
+                    ),
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -4708,8 +4604,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 _nickname = val.isEmpty ? 'Not set' : val;
               });
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'nickname': val},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'nickname': val,
+              }, email: targetEmail);
             },
             child: const Text('Save'),
           ),
@@ -4747,8 +4644,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 _displayName = val.isEmpty ? 'Not set' : val;
               });
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'displayName': val},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'displayName': val,
+              }, email: targetEmail);
             },
             child: const Text('Save'),
           ),
@@ -4766,10 +4664,10 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       lastDate: DateTime.now(),
     );
     if (picked != null) {
-      await UserRepository.updateProfile(
-        {'dob': picked.toIso8601String(), 'birthday': picked.toIso8601String()},
-        email: account.email,
-      );
+      await UserRepository.updateProfile({
+        'dob': picked.toIso8601String(),
+        'birthday': picked.toIso8601String(),
+      }, email: account.email);
       await ref
           .read(accountsProvider.notifier)
           .updateAccountFields(account.id, dob: picked);
@@ -4787,8 +4685,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             onPressed: () async {
               setState(() => _gender = 'Female');
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'gender': 'Female'},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'gender': 'Female',
+              }, email: targetEmail);
             },
             child: const Text('Female'),
           ),
@@ -4796,8 +4695,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             onPressed: () async {
               setState(() => _gender = 'Male');
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'gender': 'Male'},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'gender': 'Male',
+              }, email: targetEmail);
             },
             child: const Text('Male'),
           ),
@@ -4805,8 +4705,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             onPressed: () async {
               setState(() => _gender = 'Non-binary');
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'gender': 'Non-binary'},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'gender': 'Non-binary',
+              }, email: targetEmail);
             },
             child: const Text('Non-binary'),
           ),
@@ -4814,8 +4715,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             onPressed: () async {
               setState(() => _gender = 'Rather not say');
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'gender': 'Rather not say'},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'gender': 'Rather not say',
+              }, email: targetEmail);
             },
             child: const Text('Rather not say'),
           ),
@@ -4825,9 +4727,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   }
 
   void _editRecoveryEmail(AccountModel account) {
-    final controller = TextEditingController(
-      text: account.recoveryEmail ?? '',
-    );
+    final controller = TextEditingController(text: account.recoveryEmail ?? '');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -4850,7 +4750,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
             onPressed: () async {
               final newEmail = controller.text.trim();
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'recoveryEmail': newEmail}, email: account.email);
+              await UserRepository.updateProfile({
+                'recoveryEmail': newEmail,
+              }, email: account.email);
               await ref
                   .read(accountsProvider.notifier)
                   .updateAccountFields(account.id, recoveryEmail: newEmail);
@@ -4863,9 +4765,7 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
   }
 
   void _editPhone(AccountModel account) {
-    final controller = TextEditingController(
-      text: account.phone ?? '',
-    );
+    final controller = TextEditingController(text: account.phone ?? '');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -4978,8 +4878,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                 _occupation = val.isEmpty ? 'None added' : val;
               });
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'occupation': val},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'occupation': val,
+              }, email: targetEmail);
             },
             child: const Text('Save'),
           ),
@@ -5020,8 +4921,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
                     : val;
               });
               Navigator.pop(ctx);
-              await UserRepository.updateProfile({'bio': val},
-                  email: targetEmail);
+              await UserRepository.updateProfile({
+                'bio': val,
+              }, email: targetEmail);
             },
             child: const Text('Save'),
           ),
@@ -5057,7 +4959,9 @@ class _ManageAccountScreenState extends ConsumerState<ManageAccountScreen> {
       final activeEmail = activeAccount.email.isNotEmpty
           ? activeAccount.email
           : activeAccount.id;
-      await ref.read(accountsProvider.notifier).signOutSingleAccount(
+      await ref
+          .read(accountsProvider.notifier)
+          .signOutSingleAccount(
             targetEmail: activeEmail,
             ref: ref,
             context: context,
@@ -5117,7 +5021,9 @@ class _SettingRowState extends State<_SettingRow> {
     return Column(
       children: [
         MouseRegion(
-          cursor: hasClick ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          cursor: hasClick
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
           onEnter: (_) {
             if (hasClick) setState(() => _isHovered = true);
           },
@@ -5133,8 +5039,8 @@ class _SettingRowState extends State<_SettingRow> {
               decoration: BoxDecoration(
                 color: _isHovered && hasClick
                     ? (widget.isDark
-                        ? const Color(0xFF2E3238)
-                        : const Color(0xFFF8F9FA))
+                          ? const Color(0xFF2E3238)
+                          : const Color(0xFFF8F9FA))
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -5149,11 +5055,7 @@ class _SettingRowState extends State<_SettingRow> {
                       color: badgeBgColor,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      widget.icon,
-                      color: badgeIconColor,
-                      size: 20,
-                    ),
+                    child: Icon(widget.icon, color: badgeIconColor, size: 20),
                   ),
                   const SizedBox(width: 16),
 
@@ -5308,33 +5210,25 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
     _CategoryData(
       title: 'POS Billing',
       icon: Icons.desktop_windows_outlined,
-      subItems: const [
-        _SubItemData(title: 'POS Billing', id: 223),
-      ],
+      subItems: const [_SubItemData(title: 'POS Billing', id: 223)],
       isExpanded: true,
     ),
     _CategoryData(
       title: 'Reports',
       icon: Icons.description_outlined,
-      subItems: const [
-        _SubItemData(title: 'Reports', id: 224),
-      ],
+      subItems: const [_SubItemData(title: 'Reports', id: 224)],
       isExpanded: true,
     ),
     _CategoryData(
       title: 'Barcode Gen',
       icon: Icons.local_offer_outlined,
-      subItems: const [
-        _SubItemData(title: 'Barcode Gen', id: 225),
-      ],
+      subItems: const [_SubItemData(title: 'Barcode Gen', id: 225)],
       isExpanded: true,
     ),
     _CategoryData(
       title: 'Marketing',
       icon: Icons.local_offer_outlined,
-      subItems: const [
-        _SubItemData(title: 'Marketing', id: 226),
-      ],
+      subItems: const [_SubItemData(title: 'Marketing', id: 226)],
       isExpanded: true,
     ),
   ];
@@ -5384,7 +5278,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
     final suffixEmail = widget.account.email;
 
     final surfaceColor = isDark ? const Color(0xFF23262B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF383C44) : const Color(0xFFE2E4E8);
+    final borderColor = isDark
+        ? const Color(0xFF383C44)
+        : const Color(0xFFE2E4E8);
 
     return Dialog(
       backgroundColor: surfaceColor,
@@ -5420,7 +5316,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                               fontSize: 19,
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.2,
-                              color: isDark ? Colors.white : const Color(0xFF1E2124),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF1E2124),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -5428,7 +5326,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                             'Configure account access and assign isolated permissions.',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                              color: isDark
+                                  ? Colors.white60
+                                  : const Color(0xFF5F6368),
                             ),
                           ),
                         ],
@@ -5439,7 +5339,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                       icon: Icon(
                         Icons.close_rounded,
                         size: 20,
-                        color: isDark ? Colors.white60 : const Color(0xFF5F6368),
+                        color: isDark
+                            ? Colors.white60
+                            : const Color(0xFF5F6368),
                       ),
                       tooltip: 'Close',
                       onPressed: () => Navigator.pop(context),
@@ -5503,15 +5405,23 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                       TextButton(
                         onPressed: () => Navigator.pop(context),
                         style: TextButton.styleFrom(
-                          foregroundColor: isDark ? Colors.white70 : const Color(0xFF5F6368),
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                          foregroundColor: isDark
+                              ? Colors.white70
+                              : const Color(0xFF5F6368),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 11,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
                         child: const Text(
                           'Cancel',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                       FilledButton(
@@ -5520,7 +5430,10 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                           backgroundColor: const Color(0xFF1A73E8),
                           foregroundColor: Colors.white,
                           elevation: 1,
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 11,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(20),
                           ),
@@ -5536,7 +5449,10 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                               )
                             : const Text(
                                 'Create Sub-ID',
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                       ),
                     ],
@@ -5595,7 +5511,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
               color: isDark ? const Color(0xFF1B1E22) : Colors.white,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: isDark ? const Color(0xFF383C44) : const Color(0xFFD1D5DB),
+                color: isDark
+                    ? const Color(0xFF383C44)
+                    : const Color(0xFFD1D5DB),
               ),
             ),
             child: Row(
@@ -5652,7 +5570,10 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                     ),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
                   ),
                 ),
               ),
@@ -5661,8 +5582,12 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF181A1D) : const Color(0xFFF1F3F5),
-                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
+                    color: isDark
+                        ? const Color(0xFF181A1D)
+                        : const Color(0xFFF1F3F5),
+                    borderRadius: const BorderRadius.horizontal(
+                      right: Radius.circular(7),
+                    ),
                     border: Border(left: borderSide),
                   ),
                   child: Text(
@@ -5701,9 +5626,14 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                       ),
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF1B1E22) : Colors.white,
+                        fillColor: isDark
+                            ? const Color(0xFF1B1E22)
+                            : Colors.white,
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                           borderSide: borderSide,
@@ -5714,7 +5644,10 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF1A73E8), width: 1.5),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF1A73E8),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -5739,9 +5672,14 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                       ),
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: isDark ? const Color(0xFF1B1E22) : Colors.white,
+                        fillColor: isDark
+                            ? const Color(0xFF1B1E22)
+                            : Colors.white,
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
                           borderSide: borderSide,
@@ -5752,7 +5690,10 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF1A73E8), width: 1.5),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF1A73E8),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -5780,14 +5721,20 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
               filled: true,
               fillColor: isDark ? const Color(0xFF1B1E22) : Colors.white,
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 11,
+              ),
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                  _obscurePassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
                   size: 18,
                   color: isDark ? Colors.white54 : const Color(0xFF757575),
                 ),
-                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
                 splashRadius: 16,
               ),
               border: OutlineInputBorder(
@@ -5800,7 +5747,10 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFF1A73E8), width: 1.5),
+                borderSide: const BorderSide(
+                  color: Color(0xFF1A73E8),
+                  width: 1.5,
+                ),
               ),
             ),
           ),
@@ -5848,8 +5798,12 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
   // BIG CENTRE SUB-TAB: ACCESS PERMISSIONS (330px height, modern scroll list)
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildRightPermissions(bool isDark, double height) {
-    final borderColor = isDark ? const Color(0xFF383C44) : const Color(0xFFD1D5DB);
-    final boxBgColor = isDark ? const Color(0xFF1B1E22) : const Color(0xFFFAFBFD);
+    final borderColor = isDark
+        ? const Color(0xFF383C44)
+        : const Color(0xFFD1D5DB);
+    final boxBgColor = isDark
+        ? const Color(0xFF1B1E22)
+        : const Color(0xFFFAFBFD);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -5862,7 +5816,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1A2A4A) : const Color(0xFFE8F0FE),
+                  color: isDark
+                      ? const Color(0xFF1A2A4A)
+                      : const Color(0xFFE8F0FE),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -5892,7 +5848,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
               separatorBuilder: (_, _) => Divider(
                 height: 1,
                 thickness: 0.5,
-                color: isDark ? const Color(0xFF2C3036) : const Color(0xFFEDEFF2),
+                color: isDark
+                    ? const Color(0xFF2C3036)
+                    : const Color(0xFFEDEFF2),
               ),
               itemBuilder: (context, catIndex) {
                 final cat = _categories[catIndex];
@@ -5908,9 +5866,14 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                           cat.isExpanded = !cat.isExpanded;
                         });
                       },
-                      hoverColor: isDark ? const Color(0xFF252930) : const Color(0xFFF1F5F9),
+                      hoverColor: isDark
+                          ? const Color(0xFF252930)
+                          : const Color(0xFFF1F5F9),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
                         child: Row(
                           children: [
                             SizedBox(
@@ -5919,8 +5882,11 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                               child: Checkbox(
                                 value: isCatChecked,
                                 activeColor: const Color(0xFF1A73E8),
-                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
                                 onChanged: (_) => _toggleCategory(cat),
                               ),
                             ),
@@ -5928,7 +5894,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                             Icon(
                               cat.icon,
                               size: 17,
-                              color: isDark ? Colors.white70 : const Color(0xFF374151),
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF374151),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -5937,7 +5905,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : const Color(0xFF1F2937),
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF1F2937),
                                 ),
                               ),
                             ),
@@ -5946,7 +5916,9 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                                   ? Icons.keyboard_arrow_down_rounded
                                   : Icons.keyboard_arrow_right_rounded,
                               size: 19,
-                              color: isDark ? Colors.white54 : const Color(0xFF6B7280),
+                              color: isDark
+                                  ? Colors.white54
+                                  : const Color(0xFF6B7280),
                             ),
                           ],
                         ),
@@ -5956,21 +5928,37 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                     // Sub Items
                     if (cat.isExpanded)
                       ...cat.subItems.map((subItem) {
-                        final isSubChecked = _checkedSubItems.contains(subItem.id);
+                        final isSubChecked = _checkedSubItems.contains(
+                          subItem.id,
+                        );
 
                         return Padding(
-                          padding: const EdgeInsets.only(left: 28, right: 6, top: 1, bottom: 1),
+                          padding: const EdgeInsets.only(
+                            left: 28,
+                            right: 6,
+                            top: 1,
+                            bottom: 1,
+                          ),
                           child: InkWell(
                             onTap: () => _toggleSubItem(subItem),
-                            hoverColor: isDark ? const Color(0xFF282D36) : const Color(0xFFEBF3FE),
+                            hoverColor: isDark
+                                ? const Color(0xFF282D36)
+                                : const Color(0xFFEBF3FE),
                             borderRadius: BorderRadius.circular(6),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
                               decoration: BoxDecoration(
                                 color: isSubChecked
                                     ? (isDark
-                                        ? const Color(0xFF1A2A4A).withValues(alpha: 0.3)
-                                        : const Color(0xFFEBF3FE).withValues(alpha: 0.6))
+                                          ? const Color(
+                                              0xFF1A2A4A,
+                                            ).withValues(alpha: 0.3)
+                                          : const Color(
+                                              0xFFEBF3FE,
+                                            ).withValues(alpha: 0.6))
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -5982,8 +5970,11 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                                     child: Checkbox(
                                       value: isSubChecked,
                                       activeColor: const Color(0xFF1A73E8),
-                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
                                       onChanged: (_) => _toggleSubItem(subItem),
                                     ),
                                   ),
@@ -5993,17 +5984,23 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
                                       subItem.title,
                                       style: TextStyle(
                                         fontSize: 13,
-                                        fontWeight: isSubChecked ? FontWeight.w500 : FontWeight.w400,
+                                        fontWeight: isSubChecked
+                                            ? FontWeight.w500
+                                            : FontWeight.w400,
                                         color: isSubChecked
                                             ? const Color(0xFF1A73E8)
-                                            : (isDark ? Colors.white70 : const Color(0xFF374151)),
+                                            : (isDark
+                                                  ? Colors.white70
+                                                  : const Color(0xFF374151)),
                                       ),
                                     ),
                                   ),
                                   Icon(
                                     Icons.chevron_right_rounded,
                                     size: 16,
-                                    color: isDark ? Colors.white38 : const Color(0xFF9CA3AF),
+                                    color: isDark
+                                        ? Colors.white38
+                                        : const Color(0xFF9CA3AF),
                                   ),
                                 ],
                               ),
@@ -6066,11 +6063,14 @@ class _CreateSubIdDialogState extends State<_CreateSubIdDialog> {
         password: password.isNotEmpty ? password : 'TempPassword123!',
         firstName: firstName.isNotEmpty ? firstName : 'Sub',
         lastName: lastName.isNotEmpty ? lastName : 'User',
-        accountType: _accountType.contains('Personal') ? 'PERSONAL' : 'BUSINESS',
+        accountType: _accountType.contains('Personal')
+            ? 'PERSONAL'
+            : 'BUSINESS',
         permissions: perms,
       );
 
-      final createdUsername = res?['username']?.toString() ??
+      final createdUsername =
+          res?['username']?.toString() ??
           res?['subUsername']?.toString() ??
           username;
       widget.onCreated({

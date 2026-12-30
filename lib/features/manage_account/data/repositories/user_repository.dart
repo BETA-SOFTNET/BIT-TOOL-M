@@ -9,17 +9,27 @@ import '../../models/user_model.dart';
 class UserRepository {
   // ── Current User Profile ─────────────────────────────────────────────────
 
-  static Future<UserModel?> getProfile({String? email, String? tempToken}) async {
+  static Future<UserModel?> getProfile({
+    String? email,
+    String? tempToken,
+  }) async {
     try {
       dynamic res;
       Map<String, dynamic> data = {};
       try {
         res = await ApiClient.get('/api/users/me', tempToken: tempToken);
-        data = (res['data'] as Map<String, dynamic>?) ?? (res is Map<String, dynamic> ? res : {});
+        data =
+            (res['data'] as Map<String, dynamic>?) ??
+            (res is Map<String, dynamic> ? res : {});
       } catch (_) {
         try {
-          res = await ApiClient.get('/api/users/settings', tempToken: tempToken);
-          data = (res['data'] as Map<String, dynamic>?) ?? (res is Map<String, dynamic> ? res : {});
+          res = await ApiClient.get(
+            '/api/users/settings',
+            tempToken: tempToken,
+          );
+          data =
+              (res['data'] as Map<String, dynamic>?) ??
+              (res is Map<String, dynamic> ? res : {});
         } catch (_) {}
       }
 
@@ -34,20 +44,31 @@ class UserRepository {
         if (data['businessOnboarded'] == true ||
             data['businessOnboardingCompleted'] == true ||
             data['business_onboarded'] == true ||
-            (data['businessType'] != null && data['businessType'].toString().isNotEmpty) ||
-            (data['companySize'] != null && data['companySize'].toString().isNotEmpty) ||
-            (data['industry'] != null && data['industry'].toString().isNotEmpty) ||
-            (data['businessAddress'] != null && data['businessAddress'].toString().isNotEmpty)) {
-          await TokenService.setBusinessOnboardingCompleted(cleanEmail, completed: true);
+            (data['businessType'] != null &&
+                data['businessType'].toString().isNotEmpty) ||
+            (data['companySize'] != null &&
+                data['companySize'].toString().isNotEmpty) ||
+            (data['industry'] != null &&
+                data['industry'].toString().isNotEmpty) ||
+            (data['businessAddress'] != null &&
+                data['businessAddress'].toString().isNotEmpty)) {
+          await TokenService.setBusinessOnboardingCompleted(
+            cleanEmail,
+            completed: true,
+          );
         }
       }
       final savedAvatar = await TokenService.getUserAvatar(user.email);
-      final loggedInEmail = (await TokenService.getUserEmail() ?? '').trim().toLowerCase();
+      final loggedInEmail = (await TokenService.getUserEmail() ?? '')
+          .trim()
+          .toLowerCase();
       final savedAvatarAlt = await TokenService.getUserAvatar(loggedInEmail);
       final effectiveSavedAvatar = savedAvatar ?? savedAvatarAlt;
 
       String? avatarToUse;
-      if (user.avatarUrl != null && user.avatarUrl!.isNotEmpty && user.avatarUrl != 'null') {
+      if (user.avatarUrl != null &&
+          user.avatarUrl!.isNotEmpty &&
+          user.avatarUrl != 'null') {
         // If local storage has a versioned URL with a cache-buster (?t=...) for this same base URL, preserve it!
         final remoteBase = user.avatarUrl!.split('?').first.trim();
         if (effectiveSavedAvatar != null &&
@@ -103,7 +124,10 @@ class UserRepository {
       return merged.isNotEmpty ? merged : null;
     } catch (_) {
       try {
-        final res = await ApiClient.get('/api/users/settings', tempToken: tempToken);
+        final res = await ApiClient.get(
+          '/api/users/settings',
+          tempToken: tempToken,
+        );
         final remoteData = (res['data'] as Map<String, dynamic>?) ?? res;
         final merged = {...localSettings, ...remoteData};
         if (cleanEmail.isNotEmpty && merged.isNotEmpty) {
@@ -131,7 +155,10 @@ class UserRepository {
         : '$cleanEmail@bnxmail.com';
 
     if (await TokenService.isBusinessOnboardingCompleted(altEmail)) {
-      await TokenService.setBusinessOnboardingCompleted(cleanEmail, completed: true);
+      await TokenService.setBusinessOnboardingCompleted(
+        cleanEmail,
+        completed: true,
+      );
       return true;
     }
 
@@ -142,20 +169,34 @@ class UserRepository {
         if (profile['businessOnboarded'] == true ||
             profile['businessOnboardingCompleted'] == true ||
             profile['business_onboarded'] == true) {
-          await TokenService.setBusinessOnboardingCompleted(cleanEmail, completed: true);
-          await TokenService.setBusinessOnboardingCompleted(altEmail, completed: true);
+          await TokenService.setBusinessOnboardingCompleted(
+            cleanEmail,
+            completed: true,
+          );
+          await TokenService.setBusinessOnboardingCompleted(
+            altEmail,
+            completed: true,
+          );
           return true;
         }
         final bType = profile['businessType']?.toString();
         final ind = profile['industry']?.toString();
         final cSize = profile['companySize']?.toString();
-        final bAddr = profile['businessAddress']?.toString() ?? profile['workAddress']?.toString();
+        final bAddr =
+            profile['businessAddress']?.toString() ??
+            profile['workAddress']?.toString();
         if ((bType != null && bType.isNotEmpty) ||
             (ind != null && ind.isNotEmpty) ||
             (cSize != null && cSize.isNotEmpty) ||
             (bAddr != null && bAddr.isNotEmpty)) {
-          await TokenService.setBusinessOnboardingCompleted(cleanEmail, completed: true);
-          await TokenService.setBusinessOnboardingCompleted(altEmail, completed: true);
+          await TokenService.setBusinessOnboardingCompleted(
+            cleanEmail,
+            completed: true,
+          );
+          await TokenService.setBusinessOnboardingCompleted(
+            altEmail,
+            completed: true,
+          );
           return true;
         }
       }
@@ -190,7 +231,10 @@ class UserRepository {
         final data = res['data'];
         if (data is Map<String, dynamic> && cleanEmail.isNotEmpty) {
           final existing = await TokenService.getUserSettings(cleanEmail) ?? {};
-          await TokenService.saveUserSettings(cleanEmail, {...existing, ...data});
+          await TokenService.saveUserSettings(cleanEmail, {
+            ...existing,
+            ...data,
+          });
         }
       } catch (e) {
         print('[PROFILE UPDATE API LOG] $e');
@@ -206,7 +250,9 @@ class UserRepository {
     String? filename,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
-    final loggedInEmail = (await TokenService.getUserEmail())?.trim().toLowerCase();
+    final loggedInEmail = (await TokenService.getUserEmail())
+        ?.trim()
+        .toLowerCase();
 
     try {
       final res = await ApiClient.uploadProfilePicture(
@@ -222,8 +268,11 @@ class UserRepository {
       // "profilePicture": "filename.png",
       // "profilePictureUrl": "/api/users/profile-picture/siva"
       String? serverAvatarUrl = remoteData['profilePictureUrl']?.toString();
-      if (serverAvatarUrl == null || serverAvatarUrl.isEmpty || serverAvatarUrl == 'null') {
-        final pp = remoteData['profilePicture']?.toString() ??
+      if (serverAvatarUrl == null ||
+          serverAvatarUrl.isEmpty ||
+          serverAvatarUrl == 'null') {
+        final pp =
+            remoteData['profilePicture']?.toString() ??
             remoteData['avatarUrl']?.toString() ??
             remoteData['avatar']?.toString() ??
             remoteData['url']?.toString();
@@ -232,13 +281,17 @@ class UserRepository {
             serverAvatarUrl = pp;
           } else {
             // It's a filename or ID, serve via profile picture endpoint
-            final emailForUrl = cleanEmail.isNotEmpty ? cleanEmail : (loggedInEmail ?? '');
+            final emailForUrl = cleanEmail.isNotEmpty
+                ? cleanEmail
+                : (loggedInEmail ?? '');
             serverAvatarUrl = '/api/users/profile-picture/$emailForUrl';
           }
         }
       }
 
-      if (serverAvatarUrl != null && serverAvatarUrl.isNotEmpty && serverAvatarUrl != 'null') {
+      if (serverAvatarUrl != null &&
+          serverAvatarUrl.isNotEmpty &&
+          serverAvatarUrl != 'null') {
         // Append cache-buster timestamp so Flutter NetworkImage and HTTP caches fetch the fresh photo
         final timestamp = DateTime.now().millisecondsSinceEpoch;
         final cleanServerUrl = serverAvatarUrl.split('?').first;
@@ -493,8 +546,115 @@ class UserRepository {
 
   // ── Section 5: Manage Accounts & Sub-IDs ───────────────────────────────────
 
-  /// 5.1 List Connected Mail Accounts (GET /api/emails/list)
+  /// 5.1 List Connected Mail Accounts (GET /api/users/me mailboxes + GET /api/emails/list)
   static Future<List<Map<String, dynamic>>> getConnectedEmails() async {
+    final List<Map<String, dynamic>> result = [];
+    final seenEmails = <String>{};
+
+    // Primary source: GET /api/users/me -> data.mailboxes
+    List<Map<String, dynamic>> normalizeList(
+      List<dynamic> raw, {
+      String? currentEmail,
+    }) {
+      final items = raw
+          .whereType<Map>()
+          .map((item) {
+            final map = Map<String, dynamic>.from(item);
+            map['id'] = map['emailId'] ?? map['id'];
+            map['emailId'] = map['emailId'] ?? map['id'];
+            return map;
+          })
+          .where(
+            (m) =>
+                (m['email']?.toString().trim().isNotEmpty == true) ||
+                (m['emailName']?.toString().trim().isNotEmpty == true),
+          )
+          .toList();
+
+      if (items.isEmpty) return items;
+
+      final hasPrimary = items.any((m) => m['isPrimary'] == true);
+      if (!hasPrimary) {
+        final target = currentEmail?.trim().toLowerCase() ?? '';
+        var primaryIdx = items.indexWhere((m) {
+          final e = (m['email'] ?? m['emailName'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          return target.isNotEmpty && e == target;
+        });
+        if (primaryIdx == -1) primaryIdx = 0;
+        items[primaryIdx]['isPrimary'] = true;
+      }
+
+      items.sort((a, b) {
+        final aPrimary = a['isPrimary'] == true ? 0 : 1;
+        final bPrimary = b['isPrimary'] == true ? 0 : 1;
+        return aPrimary.compareTo(bPrimary);
+      });
+      return items;
+    }
+
+    try {
+      final meRes = await ApiClient.get('/api/users/me');
+      final meData = (meRes['data'] as Map<String, dynamic>?) ?? meRes;
+      final primaryEmail =
+          meData['email']?.toString().trim().toLowerCase() ?? '';
+      final mailboxes = meData['mailboxes'];
+
+      if (mailboxes is List && mailboxes.isNotEmpty) {
+        final mapped = mailboxes
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+        final hasExplicitPrimary =
+            mapped.any((item) => item['isPrimary'] == true);
+
+        for (final item in mapped) {
+          final email = (item['email'] ?? item['emailName'] ?? '')
+              .toString()
+              .trim();
+          if (email.isEmpty) continue;
+          final normalized = email.toLowerCase();
+          if (seenEmails.add(normalized)) {
+            if (!hasExplicitPrimary &&
+                primaryEmail.isNotEmpty &&
+                normalized == primaryEmail) {
+              item['isPrimary'] = true;
+            }
+            item['id'] ??= item['emailId'];
+            result.add(item);
+          }
+        }
+      }
+    } catch (e) {
+      print('[GET CONNECTED EMAILS ME ERROR] $e');
+    }
+
+    if (result.isNotEmpty) {
+      result.sort((a, b) {
+        final aPrimary = a['isPrimary'] == true ? 0 : 1;
+        final bPrimary = b['isPrimary'] == true ? 0 : 1;
+        return aPrimary.compareTo(bPrimary);
+      });
+      return result;
+    }
+
+    // Fallback: GET /api/emails/list
+    try {
+      final meRes = await ApiClient.get('/api/users/me');
+      final meData = meRes['data'] is Map
+          ? Map<String, dynamic>.from(meRes['data'] as Map)
+          : Map<String, dynamic>.from(meRes);
+      final currentEmail = meData['email']?.toString();
+      final mailboxes = meData['mailboxes'];
+      if (mailboxes is List && mailboxes.isNotEmpty) {
+        return normalizeList(mailboxes, currentEmail: currentEmail);
+      }
+    } catch (e) {
+      print('[GET CONNECTED EMAILS /users/me ERROR] $e');
+    }
+
     try {
       final res = await ApiClient.get('/api/emails/list');
       final data = res['data'];
@@ -509,10 +669,7 @@ class UserRepository {
         list = _extractList(res);
       }
       if (list is List) {
-        return list
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList();
+        return normalizeList(list);
       }
       return [];
     } catch (e) {
@@ -529,10 +686,7 @@ class UserRepository {
     try {
       final res = await ApiClient.post(
         '/api/emails/create',
-        body: {
-          'emailName': emailName.trim(),
-          'password': password,
-        },
+        body: {'emailName': emailName.trim(), 'password': password},
       );
       final data = res['data'];
       if (data is Map) {
@@ -752,7 +906,9 @@ class UserRepository {
 
       final normAccountType = accountType.toUpperCase().contains('PERSONAL')
           ? 'PERSONAL'
-          : (accountType.toUpperCase().contains('CHILD') ? 'CHILD' : 'BUSINESS');
+          : (accountType.toUpperCase().contains('CHILD')
+                ? 'CHILD'
+                : 'BUSINESS');
 
       final body = {
         'prefix': prefix.trim(),
@@ -771,11 +927,11 @@ class UserRepository {
         return Map<String, dynamic>.from(res);
       } catch (e) {
         // Fallback with standard minimal payload as documented in Section 4.2
-        final minimalBody = {
-          'prefix': prefix.trim(),
-          'password': password,
-        };
-        final res = await ApiClient.post('/api/subid/create', body: minimalBody);
+        final minimalBody = {'prefix': prefix.trim(), 'password': password};
+        final res = await ApiClient.post(
+          '/api/subid/create',
+          body: minimalBody,
+        );
         final data = res['data'];
         if (data is Map) {
           return Map<String, dynamic>.from(data);
@@ -833,7 +989,8 @@ class UserRepository {
   static Future<bool> approveChildAccount(dynamic userId) async {
     try {
       final res = await ApiClient.patch('/api/users/$userId/approve');
-      return res['success'] == true || (res['data'] is Map && res['data']['approved'] == true);
+      return res['success'] == true ||
+          (res['data'] is Map && res['data']['approved'] == true);
     } catch (e) {
       print('[APPROVE CHILD ACCOUNT ERROR] $e');
       return false;
@@ -867,7 +1024,10 @@ class UserRepository {
           }
 
           final loc = map['location']?.toString();
-          final ip = map['ipAddress']?.toString() ?? map['ip']?.toString() ?? '127.0.0.1';
+          final ip =
+              map['ipAddress']?.toString() ??
+              map['ip']?.toString() ??
+              '127.0.0.1';
           final ipAndLoc = (loc != null && loc.isNotEmpty) ? '$ip — $loc' : ip;
 
           return {
@@ -875,7 +1035,10 @@ class UserRepository {
             'title': deviceTitle,
             'ip': ipAndLoc,
             'userAgent': ua,
-            'lastActive': map['createdAt']?.toString() ?? map['lastActive']?.toString() ?? 'Active Now',
+            'lastActive':
+                map['createdAt']?.toString() ??
+                map['lastActive']?.toString() ??
+                'Active Now',
             'currentSession': (map['currentSession'] == true).toString(),
           };
         }).toList();
