@@ -416,13 +416,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     }
     setState(() {
       _currentIndex = index;
-      if (index < 5) {
-        _mobileNavTab = 0;
-        _mobileToolOpened = true;
-      } else {
-        _mobileNavTab = 1;
-        _mobileToolOpened = true;
-      }
+      _mobileNavTab = 0;
+      _mobileToolOpened = true;
     });
   }
 
@@ -1927,7 +1922,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                               }
                               setState(() {
                                 _currentIndex = 5;
-                                _mobileNavTab = 1;
+                                _mobileNavTab = 0;
                                 _mobileToolOpened = true;
                               });
                             },
@@ -2001,7 +1996,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                         }
                         setState(() {
                           _currentIndex = 5;
-                          _mobileNavTab = 1;
+                          _mobileNavTab = 0;
                           _mobileToolOpened = true;
                         });
                       },
@@ -2304,13 +2299,10 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               tooltip: 'Back',
               onPressed: () {
                 setState(() {
+                  _mobileNavTab = 0;
+                  _mobileToolOpened = false;
                   if (_currentIndex >= 5) {
-                    _mobileNavTab = 1;
-                    _mobileToolOpened = false;
                     _currentIndex = _previousIndex;
-                  } else {
-                    _mobileNavTab = 0;
-                    _mobileToolOpened = false;
                   }
                 });
               },
@@ -3090,18 +3082,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
   }
 
   Widget _buildMobileBody(bool isDark) {
-    if (_mobileNavTab == 1) {
-      if (_mobileToolOpened &&
-          (_currentIndex == 5 ||
-              _currentIndex == 6 ||
-              _currentIndex == 7 ||
-              _currentIndex == 8)) {
-        return _buildScreen(_currentIndex);
-      }
-      return _buildMobileProfileView(isDark);
-    }
     if (_mobileToolOpened) {
       return _buildScreen(_currentIndex);
+    }
+    if (_mobileNavTab == 1) {
+      return _buildMobileProfileView(isDark);
     }
     return _buildMobileHomeDashboard(isDark);
   }
