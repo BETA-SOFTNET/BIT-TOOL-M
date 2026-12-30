@@ -7,6 +7,7 @@ import 'package:bit_tools_backend/core/models/user_model.dart';
 import 'package:bit_tools_backend/core/providers/auth_provider.dart';
 import 'package:bit_tools_backend/core/providers/notes_provider.dart';
 import 'package:bit_tools_backend/core/services/note_api_service.dart';
+import 'package:bit_tools_backend/features/notes/note_document_screen.dart';
 import 'package:bit_tools_backend/features/notes/notes_screen.dart';
 
 class MockTestNoteApiService implements NoteApiService {
@@ -269,6 +270,35 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Edit Note'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'opens NoteDocumentScreen for large document notes instead of modal sheet',
+      (WidgetTester tester) async {
+        final longContent = List.generate(
+          10,
+          (i) => 'Line ${i + 1}: Detailed document content for testing.',
+        ).join('\n');
+        fakeService.mockNotes = [
+          NoteModel(
+            id: 'doc-1',
+            title: 'Big Document',
+            content: longContent,
+            applicationName: 'Bit tool',
+          ),
+        ];
+        final provider = NotesProvider(null, fakeService, fakeAuth);
+
+        await tester.pumpWidget(_buildTestWidget(notesProvider: provider));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NoteDocumentScreen), findsOneWidget);
+        expect(find.text('Edit Note'), findsNothing);
+        expect(find.text('10 lines • ${longContent.length} characters'), findsOneWidget);
       },
     );
   });

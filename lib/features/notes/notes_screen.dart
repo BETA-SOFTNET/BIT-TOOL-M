@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/note_model.dart';
 import '../../core/providers/notes_provider.dart';
+import 'note_document_screen.dart';
 
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
@@ -220,6 +221,25 @@ class _NotesScreenState extends State<NotesScreen> {
         _checklistItems.clear();
       }
     });
+  }
+
+  bool _isLargeDocument(NoteModel note) {
+    final content = note.content.trim();
+    if (content.length > 300) return true;
+    final lineCount = '\n'.allMatches(content).length + 1;
+    return lineCount >= 6;
+  }
+
+  void _openNoteEditor(NoteModel note) {
+    if (_isLargeDocument(note)) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => NoteDocumentScreen(note: note),
+        ),
+      );
+    } else {
+      _showNoteEditDialog(note);
+    }
   }
 
   void _showNoteEditDialog(NoteModel note) {
@@ -1467,29 +1487,38 @@ class _NotesScreenState extends State<NotesScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // Title
-                Text(
-                  note.displayTitle,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
+                // Title & Content (tap to open full-page view for large documents)
+                InkWell(
+                  onTap: _isLargeDocument(note)
+                      ? () => _openNoteEditor(note)
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        note.displayTitle,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        note.content,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF334155),
+                          height: 1.3,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-
-                // Content
-                Text(
-                  note.content,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF334155),
-                    height: 1.3,
-                  ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -1553,7 +1582,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 Tooltip(
                   message: 'Edit note',
                   child: InkWell(
-                    onTap: () => _showNoteEditDialog(note),
+                    onTap: () => _openNoteEditor(note),
                     borderRadius: BorderRadius.circular(6),
                     child: const Padding(
                       padding: EdgeInsets.all(3),
