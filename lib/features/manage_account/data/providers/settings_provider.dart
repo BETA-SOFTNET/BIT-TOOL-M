@@ -527,6 +527,14 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     }
   }
 
+  /// Updates the cached `twoFactorEnabled` flag immediately after 2FA changes.
+  void setTwoFactorEnabled(bool enabled) {
+    final updated = state.settings?.copyWith(twoFactorEnabled: enabled);
+    if (updated != null) {
+      state = state.copyWith(settings: updated, clearError: true);
+    }
+  }
+
   /// Clears state when switching accounts or signing out.
   void clear() {
     _loadingAccountId = null;
