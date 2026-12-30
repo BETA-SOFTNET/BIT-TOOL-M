@@ -7,36 +7,24 @@ enum LegalDocumentType {
 
 class LegalDocumentScreen extends StatelessWidget {
   final LegalDocumentType type;
-  final VoidCallback onBackToHome;
-  final VoidCallback onSwitchDocument;
 
   const LegalDocumentScreen({
     super.key,
     required this.type,
-    required this.onBackToHome,
-    required this.onSwitchDocument,
   });
 
   const LegalDocumentScreen.privacyPolicy({
     Key? key,
-    required VoidCallback onBackToHome,
-    required VoidCallback onSwitchDocument,
   }) : this(
           key: key,
           type: LegalDocumentType.privacyPolicy,
-          onBackToHome: onBackToHome,
-          onSwitchDocument: onSwitchDocument,
         );
 
   const LegalDocumentScreen.termsAndConditions({
     Key? key,
-    required VoidCallback onBackToHome,
-    required VoidCallback onSwitchDocument,
   }) : this(
           key: key,
           type: LegalDocumentType.termsAndConditions,
-          onBackToHome: onBackToHome,
-          onSwitchDocument: onSwitchDocument,
         );
 
   bool get _isPrivacy => type == LegalDocumentType.privacyPolicy;
@@ -79,89 +67,6 @@ class LegalDocumentScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top action bar: Back to Home + Switch Legal Doc
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    InkWell(
-                      onTap: onBackToHome,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.arrow_back_rounded,
-                              size: 16,
-                              color: isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF334155),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Back to Home',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                color: isDark
-                                    ? const Color(0xFFCBD5E1)
-                                    : const Color(0xFF334155),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: onSwitchDocument,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _isPrivacy
-                                  ? Icons.description_outlined
-                                  : Icons.verified_user_outlined,
-                              size: 16,
-                              color: isDark
-                                  ? const Color(0xFF60A5FA)
-                                  : const Color(0xFF1D4ED8),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              _isPrivacy
-                                  ? 'Terms & Conditions'
-                                  : 'Privacy Policy',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? const Color(0xFF60A5FA)
-                                    : const Color(0xFF1D4ED8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
               // Main Document Card
               Container(
                 decoration: BoxDecoration(

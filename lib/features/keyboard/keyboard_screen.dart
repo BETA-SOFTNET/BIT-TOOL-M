@@ -718,32 +718,69 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
         ? 0
         : _textController.text.trim().split(RegExp(r'\s+')).length;
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).size.width < 900 ? 96 : 0,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 880),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Header: Action Controls ───────────────────────────────────
-              _buildHeader(textLength, wordCount),
-              const SizedBox(height: 10),
+    final isMobileWidth = MediaQuery.of(context).size.width < 900;
 
-              // ── Modern Text Editor Card ───────────────────────────────────
-              _buildEditorCard(colors),
-              const SizedBox(height: 12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canFillHeight =
+            isMobileWidth && constraints.hasBoundedHeight && constraints.maxHeight >= 480;
 
-              // ── Tactile Animated Virtual Keyboard Deck ───────────────────
-              _buildKeyboardDeck(colors, row1Keys, row2Keys, row3Keys),
-              const SizedBox(height: 16),
-            ],
+        if (canFillHeight) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 880),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ── Header: Action Controls ───────────────────────────
+                    _buildHeader(textLength, wordCount),
+                    const SizedBox(height: 10),
+
+                    // ── Expanded Editor Card fills available height ───────
+                    Expanded(
+                      child: _buildEditorCard(colors, expandEditor: true),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // ── Tactile Animated Virtual Keyboard Deck ────────────
+                    _buildKeyboardDeck(colors, row1Keys, row2Keys, row3Keys),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.only(
+            bottom: isMobileWidth ? 12 : 0,
           ),
-        ),
-      ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ── Header: Action Controls ─────────────────────────────
+                  _buildHeader(textLength, wordCount),
+                  const SizedBox(height: 10),
+
+                  // ── Modern Text Editor Card ─────────────────────────────
+                  _buildEditorCard(colors),
+                  const SizedBox(height: 12),
+
+                  // ── Tactile Animated Virtual Keyboard Deck ──────────────
+                  _buildKeyboardDeck(colors, row1Keys, row2Keys, row3Keys),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -971,7 +1008,39 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
     }
   }
 
-  Widget _buildEditorCard(_ThemeColors colors) {
+  Widget _buildEditorCard(_ThemeColors colors, {bool expandEditor = false}) {
+    final textFieldWidget = TextField(
+      controller: _textController,
+      focusNode: _textFocusNode,
+      readOnly: !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS),
+      showCursor: true,
+      keyboardType: (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS))
+          ? TextInputType.none
+          : TextInputType.multiline,
+      maxLines: null,
+      expands: true,
+      style: TextStyle(
+        fontSize: 17,
+        height: 1.5,
+        color: colors.editorText,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: const InputDecoration(
+        hintText: 'Type here...',
+        hintStyle: TextStyle(
+          fontSize: 17,
+          color: Color(0xFF94A3B8),
+          fontWeight: FontWeight.w400,
+        ),
+        border: InputBorder.none,
+        contentPadding: EdgeInsets.zero,
+      ),
+    );
+
     return Container(
       decoration: BoxDecoration(
         color: colors.editorBg,
@@ -1016,41 +1085,19 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
           ),
 
           // TextField Input (readOnly on mobile OS so phone's built-in keyboard never pops up)
-          Container(
-            height: 120,
-            padding: const EdgeInsets.all(14),
-            child: TextField(
-              controller: _textController,
-              focusNode: _textFocusNode,
-              readOnly: !kIsWeb &&
-                  (defaultTargetPlatform == TargetPlatform.android ||
-                      defaultTargetPlatform == TargetPlatform.iOS),
-              showCursor: true,
-              keyboardType: (!kIsWeb &&
-                      (defaultTargetPlatform == TargetPlatform.android ||
-                          defaultTargetPlatform == TargetPlatform.iOS))
-                  ? TextInputType.none
-                  : TextInputType.multiline,
-              maxLines: null,
-              expands: true,
-              style: TextStyle(
-                fontSize: 17,
-                height: 1.5,
-                color: colors.editorText,
-                fontWeight: FontWeight.w500,
+          if (expandEditor)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: textFieldWidget,
               ),
-              decoration: const InputDecoration(
-                hintText: 'Type here...',
-                hintStyle: TextStyle(
-                  fontSize: 17,
-                  color: Color(0xFF94A3B8),
-                  fontWeight: FontWeight.w400,
-                ),
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-              ),
+            )
+          else
+            Container(
+              height: 120,
+              padding: const EdgeInsets.all(14),
+              child: textFieldWidget,
             ),
-          ),
 
           // Quick Emoji Access Strip
           Container(

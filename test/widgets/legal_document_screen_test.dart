@@ -7,16 +7,10 @@ void main() {
     testWidgets('renders Privacy Policy UI with sections and office cards', (
       WidgetTester tester,
     ) async {
-      var backCalled = false;
-      var switchCalled = false;
-
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
-            body: LegalDocumentScreen.privacyPolicy(
-              onBackToHome: () => backCalled = true,
-              onSwitchDocument: () => switchCalled = true,
-            ),
+            body: LegalDocumentScreen.privacyPolicy(),
           ),
         ),
       );
@@ -33,14 +27,7 @@ void main() {
       expect(find.text('BETA Softnet Pvt Ltd — Tiruvallur'), findsOneWidget);
       expect(find.text('BETA Softnet Pvt Ltd — Vellore'), findsOneWidget);
       expect(find.text('support@betasoftnet.com'), findsOneWidget);
-
-      await tester.tap(find.text('Back to Home'));
-      await tester.pump();
-      expect(backCalled, isTrue);
-
-      await tester.tap(find.text('Terms & Conditions'));
-      await tester.pump();
-      expect(switchCalled, isTrue);
+      expect(find.text('Back to Home'), findsNothing);
     });
 
     testWidgets('renders Terms & Conditions UI on mobile viewport', (
@@ -51,15 +38,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      var switchCalled = false;
-
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
-            body: LegalDocumentScreen.termsAndConditions(
-              onBackToHome: () {},
-              onSwitchDocument: () => switchCalled = true,
-            ),
+            body: LegalDocumentScreen.termsAndConditions(),
           ),
         ),
       );
@@ -70,10 +52,7 @@ void main() {
       expect(find.text('1. Acceptance of Terms'), findsOneWidget);
       expect(find.text('7. Contact Information'), findsOneWidget);
       expect(find.text('support@betasoftnet.com'), findsOneWidget);
-
-      await tester.tap(find.text('Privacy Policy'));
-      await tester.pump();
-      expect(switchCalled, isTrue);
+      expect(find.text('Back to Home'), findsNothing);
     });
   });
 }

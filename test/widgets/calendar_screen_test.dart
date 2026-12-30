@@ -197,15 +197,65 @@ void main() {
       expect(find.text('Content'), findsOneWidget);
       expect(find.text('Save note'), findsOneWidget);
 
-      // Switch to Reminder tab (with Repeat & Email Notification)
+      // Switch to Reminder tab (clean minimal UI matching design — no Repeat or Email toggle)
       await tester.tap(find.text('Reminder'));
       await tester.pumpAndSettle();
       expect(find.text('Reminder Time'), findsOneWidget);
-      expect(find.text('Repeat'), findsOneWidget);
-      expect(find.text('Email Notification'), findsOneWidget);
-      expect(find.text('Notification Email'), findsOneWidget);
+      expect(find.text('Category (Optional)'), findsOneWidget);
+      expect(find.text('Description'), findsOneWidget);
+      expect(find.text('Repeat'), findsNothing);
+      expect(find.text('Email Notification'), findsNothing);
+      expect(find.text('Notification Email'), findsNothing);
       expect(find.text('Save reminder'), findsOneWidget);
     });
+
+    testWidgets(
+      'Mobile (390x844): Create New Item opens as bottom sheet and enforces field restrictions across Event, Note, and Reminder tabs',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(_buildTestApp(calendarProvider: provider));
+        await tester.pumpAndSettle();
+
+        final addBtn = find.byIcon(Icons.add_rounded).first;
+        await tester.ensureVisible(addBtn);
+        await tester.tap(addBtn);
+        await tester.pumpAndSettle();
+
+        // Bottom sheet opens (not a centered Dialog)
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(find.text('Create New Item'), findsOneWidget);
+
+        // Event tab: empty title shows validation error
+        await tester.tap(find.text('Save event'));
+        await tester.pumpAndSettle();
+        expect(find.text('Title is required.'), findsOneWidget);
+
+        // Note tab: empty content shows validation error
+        await tester.tap(find.text('Note'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'e.g. Meeting notes'),
+          'Sprint Note',
+        );
+        await tester.tap(find.text('Save note'));
+        await tester.pumpAndSettle();
+        expect(find.text('Note content is required.'), findsOneWidget);
+
+        // Reminder tab: clean fields only (no Repeat / Email Notification controls)
+        await tester.tap(find.text('Reminder'));
+        await tester.pumpAndSettle();
+        expect(find.text('Reminder Time'), findsOneWidget);
+        expect(find.text('Repeat'), findsNothing);
+        expect(find.text('Email Notification'), findsNothing);
+        expect(find.text('Notification Email'), findsNothing);
+        expect(find.text('Save reminder'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('tapping date cell opens Date Overview dialog with Add New Item button', (tester) async {
       tester.view.physicalSize = const Size(1280, 1024);

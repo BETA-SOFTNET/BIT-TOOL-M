@@ -56,268 +56,184 @@ class _ContactsScreenState extends State<ContactsScreen> {
     }
     final customRoleController = TextEditingController();
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        bool isSubmitting = false;
-        String? dialogError;
+    Widget buildFormContent(
+      BuildContext ctx,
+      StateSetter setDialogState, {
+      required bool isBottomSheet,
+      required bool isSubmitting,
+      required String? dialogError,
+      required void Function(bool submitting, String? error) updateState,
+    }) {
+      final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+      final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+      final labelColor =
+          isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+      final fieldBg = isDark ? const Color(0xFF0F172A) : Colors.white;
+      final borderColor =
+          isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-            final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-            final labelColor =
-                isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-            final fieldBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-            final borderColor =
-                isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+      InputDecoration buildFieldDecoration(String hint) {
+        return InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(
+            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+            fontSize: 14,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ),
+          filled: true,
+          fillColor: fieldBg,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: Color(0xFF2563EB),
+              width: 1.5,
+            ),
+          ),
+        );
+      }
 
-            InputDecoration buildFieldDecoration(String hint) {
-              return InputDecoration(
-                hintText: hint,
-                hintStyle: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF64748B)
-                      : const Color(0xFF94A3B8),
-                  fontSize: 14,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                filled: true,
-                fillColor: fieldBg,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: borderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF2563EB),
-                    width: 1.5,
+      final inner = Padding(
+        padding: EdgeInsets.fromLTRB(
+          isBottomSheet ? 20 : (MediaQuery.of(ctx).size.width < 500 ? 18 : 28),
+          isBottomSheet ? 10 : (MediaQuery.of(ctx).size.width < 500 ? 18 : 28),
+          isBottomSheet ? 20 : (MediaQuery.of(ctx).size.width < 500 ? 18 : 28),
+          isBottomSheet ? 20 : (MediaQuery.of(ctx).size.width < 500 ? 18 : 28),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isBottomSheet) ...[
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF475569)
+                          : const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              );
-            }
-
-            return Dialog(
-              backgroundColor: cardBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: isDark
-                    ? const BorderSide(color: Color(0xFF334155))
-                    : BorderSide.none,
+              ],
+              // Header: Title + Close Icon
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    contact == null ? 'Create New Contact' : 'Edit Contact',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: textColor,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: isSubmitting ? null : () => Navigator.pop(ctx),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: labelColor,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 480),
-                padding: EdgeInsets.all(
-                  MediaQuery.of(dialogContext).size.width < 500 ? 18 : 28,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 20),
+
+              // Error banner if request failed
+              if (dialogError != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Row(
                     children: [
-                      // Header: Title + Close Icon
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            contact == null
-                                ? 'Create New Contact'
-                                : 'Edit Contact',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                              color: textColor,
-                            ),
-                          ),
-                          InkWell(
-                            onTap: isSubmitting
-                                ? null
-                                : () => Navigator.pop(ctx),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 20,
-                                color: labelColor,
-                              ),
-                            ),
-                          ),
-                        ],
+                      const Icon(
+                        Icons.error_outline_rounded,
+                        color: Color(0xFFEF4444),
+                        size: 18,
                       ),
-                      const SizedBox(height: 20),
-
-                      // Error banner if request failed
-                      if (dialogError != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFFECACA)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                color: Color(0xFFEF4444),
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  dialogError!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFB91C1C),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          dialogError,
+                          style: const TextStyle(
+                            color: Color(0xFFB91C1C),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(height: 16),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
-                      // FULL NAME *
-                      Text(
-                        'FULL NAME *',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: labelColor,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: nameController,
-                        style: TextStyle(color: textColor, fontSize: 14),
-                        decoration: buildFieldDecoration('e.g. John Doe'),
-                      ),
-                      const SizedBox(height: 18),
+              // FULL NAME *
+              Text(
+                'FULL NAME *',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: labelColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: nameController,
+                style: TextStyle(color: textColor, fontSize: 14),
+                decoration: buildFieldDecoration('e.g. John Doe'),
+              ),
+              const SizedBox(height: 18),
 
-                      // EMAIL ADDRESS *
-                      Text(
-                        'EMAIL ADDRESS *',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: labelColor,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        style: TextStyle(color: textColor, fontSize: 14),
-                        decoration: buildFieldDecoration('john@example.com'),
-                      ),
-                      const SizedBox(height: 18),
+              // EMAIL ADDRESS *
+              Text(
+                'EMAIL ADDRESS *',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: labelColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                style: TextStyle(color: textColor, fontSize: 14),
+                decoration: buildFieldDecoration('john@example.com'),
+              ),
+              const SizedBox(height: 18),
 
-                      // PHONE NUMBER + ROLE ROW
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'PHONE NUMBER *',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                    color: labelColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(
-                                  controller: phoneController,
-                                  keyboardType: TextInputType.phone,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(10),
-                                  ],
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 14,
-                                  ),
-                                  decoration: buildFieldDecoration(
-                                    '10-digit number',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'ROLE *',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                    color: labelColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                DropdownButtonFormField<String>(
-                                  initialValue: selectedRole,
-                                  isExpanded: true,
-                                  dropdownColor: cardBg,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 14,
-                                  ),
-                                  decoration: buildFieldDecoration(''),
-                                  icon: Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    color: labelColor,
-                                  ),
-                                  items: roleOptions.map((role) {
-                                    return DropdownMenuItem<String>(
-                                      value: role,
-                                      child: Text(
-                                        role,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(color: textColor),
-                                      ),
-                                    );
-                                  }).toList(),
-                                  onChanged: isSubmitting
-                                      ? null
-                                      : (val) {
-                                          if (val != null) {
-                                            setDialogState(() {
-                                              selectedRole = val;
-                                              dialogError = null;
-                                            });
-                                          }
-                                        },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (selectedRole == 'Custom') ...[
-                        const SizedBox(height: 16),
+              // PHONE NUMBER + ROLE ROW
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          'CUSTOM ROLE *',
+                          'PHONE NUMBER *',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -327,212 +243,370 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         ),
                         const SizedBox(height: 8),
                         TextField(
-                          controller: customRoleController,
-                          enabled: !isSubmitting,
-                          textCapitalization: TextCapitalization.words,
+                          controller: phoneController,
+                          keyboardType: TextInputType.phone,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ],
                           style: TextStyle(color: textColor, fontSize: 14),
-                          decoration: buildFieldDecoration(
-                            'e.g. Family, Friend, Team Lead',
-                          ),
+                          decoration: buildFieldDecoration('10-digit number'),
                         ),
                       ],
-                      const SizedBox(height: 28),
-
-                      // Actions: Cancel & Create Contact / Save Changes
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Wrap(
-                          alignment: WrapAlignment.end,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: [
-                            TextButton(
-                              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                              ),
-                              child: Text(
-                                'Cancel',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: labelColor,
-                                ),
-                              ),
-                            ),
-                            ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 13,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                elevation: 0,
-                              ),
-                            onPressed: isSubmitting
-                                ? null
-                                : () async {
-                                    final fullName = nameController.text.trim();
-                                    if (fullName.isEmpty) {
-                                      setDialogState(() {
-                                        dialogError = 'Full Name is required.';
-                                      });
-                                      return;
-                                    }
-
-                                    final email = emailController.text.trim();
-                                    if (email.isEmpty) {
-                                      setDialogState(() {
-                                        dialogError = 'Email Address is required.';
-                                      });
-                                      return;
-                                    }
-                                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-                                      setDialogState(() {
-                                        dialogError = 'Please enter a valid email address.';
-                                      });
-                                      return;
-                                    }
-
-                                    final phone = phoneController.text.trim();
-                                    if (phone.isEmpty) {
-                                      setDialogState(() {
-                                        dialogError = 'Phone Number is required.';
-                                      });
-                                      return;
-                                    }
-                                    if (phone.length != 10) {
-                                      setDialogState(() {
-                                        dialogError = 'Please enter a valid 10-digit phone number.';
-                                      });
-                                      return;
-                                    }
-
-                                    final effectiveRole = selectedRole == 'Custom'
-                                        ? customRoleController.text.trim()
-                                        : selectedRole.trim();
-                                    if (effectiveRole.isEmpty) {
-                                      setDialogState(() {
-                                        dialogError = selectedRole == 'Custom'
-                                            ? 'Please enter a custom role.'
-                                            : 'Role is required.';
-                                      });
-                                      return;
-                                    }
-
-                                    setDialogState(() {
-                                      isSubmitting = true;
-                                      dialogError = null;
-                                    });
-
-                                    final (firstName, lastName) =
-                                        ContactModel.parseFullName(fullName);
-                                    final provider = context.read<ContactsProvider>();
-
-                                    try {
-                                      if (contact == null) {
-                                        await provider.createContact(
-                                          firstName: firstName,
-                                          lastName: lastName,
-                                          email: email,
-                                          phone: phoneController.text.trim(),
-                                          company: '',
-                                          notes: '',
-                                          role: effectiveRole,
-                                          applicationName: 'Bit Tool',
-                                        );
-                                      } else {
-                                        await provider.updateContact(
-                                          contact.id,
-                                          firstName: firstName,
-                                          lastName: lastName,
-                                          email: email,
-                                          phone: phoneController.text.trim(),
-                                          company: contact.company,
-                                          notes: contact.notes,
-                                          role: effectiveRole,
-                                          applicationName: contact.applicationName
-                                                  .trim()
-                                                  .isNotEmpty
-                                              ? contact.applicationName.trim()
-                                              : 'Bit Tool',
-                                        );
-                                      }
-
-                                      if (dialogContext.mounted) {
-                                        Navigator.pop(dialogContext);
-                                      }
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              contact == null
-                                                  ? 'Contact created successfully.'
-                                                  : 'Contact updated successfully.',
-                                            ),
-                                            backgroundColor:
-                                                const Color(0xFF10B981),
-                                          ),
-                                        );
-                                      }
-                                    } on ApiException catch (e) {
-                                      if (dialogContext.mounted) {
-                                        setDialogState(() {
-                                          dialogError = e.message;
-                                          isSubmitting = false;
-                                        });
-                                      }
-                                    } catch (_) {
-                                      if (dialogContext.mounted) {
-                                        setDialogState(() {
-                                          dialogError =
-                                              'Failed to save contact. Please check your connection and retry.';
-                                          isSubmitting = false;
-                                        });
-                                      }
-                                    }
-                                  },
-                            child: isSubmitting
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : Text(
-                                    contact == null
-                                        ? 'Create Contact'
-                                        : 'Save Changes',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                            ),
-                          ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ROLE *',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                            color: labelColor,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedRole,
+                          isExpanded: true,
+                          dropdownColor: cardBg,
+                          style: TextStyle(color: textColor, fontSize: 14),
+                          decoration: buildFieldDecoration(''),
+                          icon: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: labelColor,
+                          ),
+                          items: roleOptions.map((role) {
+                            return DropdownMenuItem<String>(
+                              value: role,
+                              child: Text(
+                                role,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: textColor),
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: isSubmitting
+                              ? null
+                              : (val) {
+                                  if (val != null) {
+                                    setDialogState(() {
+                                      selectedRole = val;
+                                      updateState(isSubmitting, null);
+                                    });
+                                  }
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (selectedRole == 'Custom') ...[
+                const SizedBox(height: 16),
+                Text(
+                  'CUSTOM ROLE *',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: labelColor,
                   ),
                 ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: customRoleController,
+                  enabled: !isSubmitting,
+                  textCapitalization: TextCapitalization.words,
+                  style: TextStyle(color: textColor, fontSize: 14),
+                  decoration: buildFieldDecoration(
+                    'e.g. Family, Friend, Team Lead',
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Divider(
+                height: 1,
+                color: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFF1F5F9),
               ),
-            );
-          },
+              const SizedBox(height: 14),
+
+              // Actions: Cancel & Create Contact / Save Changes
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                      child: Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: labelColor,
+                        ),
+                      ),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 13,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              final fullName = nameController.text.trim();
+                              if (fullName.isEmpty) {
+                                updateState(false, 'Full Name is required.');
+                                return;
+                              }
+
+                              final email = emailController.text.trim();
+                              if (email.isEmpty) {
+                                updateState(
+                                  false,
+                                  'Email Address is required.',
+                                );
+                                return;
+                              }
+                              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                  .hasMatch(email)) {
+                                updateState(
+                                  false,
+                                  'Please enter a valid email address.',
+                                );
+                                return;
+                              }
+
+                              final phone = phoneController.text.trim();
+                              if (phone.isEmpty) {
+                                updateState(
+                                  false,
+                                  'Phone Number is required.',
+                                );
+                                return;
+                              }
+                              if (phone.length != 10) {
+                                updateState(
+                                  false,
+                                  'Please enter a valid 10-digit phone number.',
+                                );
+                                return;
+                              }
+
+                              final effectiveRole = selectedRole == 'Custom'
+                                  ? customRoleController.text.trim()
+                                  : selectedRole.trim();
+                              if (effectiveRole.isEmpty) {
+                                updateState(
+                                  false,
+                                  selectedRole == 'Custom'
+                                      ? 'Please enter a custom role.'
+                                      : 'Role is required.',
+                                );
+                                return;
+                              }
+
+                              updateState(true, null);
+
+                              final (firstName, lastName) =
+                                  ContactModel.parseFullName(fullName);
+                              final provider =
+                                  context.read<ContactsProvider>();
+
+                              try {
+                                if (contact == null) {
+                                  await provider.createContact(
+                                    firstName: firstName,
+                                    lastName: lastName,
+                                    email: email,
+                                    phone: phoneController.text.trim(),
+                                    company: '',
+                                    notes: '',
+                                    role: effectiveRole,
+                                    applicationName: 'Bit Tool',
+                                  );
+                                } else {
+                                  await provider.updateContact(
+                                    contact.id,
+                                    firstName: firstName,
+                                    lastName: lastName,
+                                    email: email,
+                                    phone: phoneController.text.trim(),
+                                    company: contact.company,
+                                    notes: contact.notes,
+                                    role: effectiveRole,
+                                    applicationName: contact.applicationName
+                                            .trim()
+                                            .isNotEmpty
+                                        ? contact.applicationName.trim()
+                                        : 'Bit Tool',
+                                  );
+                                }
+
+                                if (ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                }
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        contact == null
+                                            ? 'Contact created successfully.'
+                                            : 'Contact updated successfully.',
+                                      ),
+                                      backgroundColor: const Color(0xFF10B981),
+                                    ),
+                                  );
+                                }
+                              } on ApiException catch (e) {
+                                if (ctx.mounted) {
+                                  updateState(false, e.message);
+                                }
+                              } catch (_) {
+                                if (ctx.mounted) {
+                                  updateState(
+                                    false,
+                                    'Failed to save contact. Please check your connection and retry.',
+                                  );
+                                }
+                              }
+                            },
+                      child: isSubmitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : Text(
+                              contact == null
+                                  ? 'Create Contact'
+                                  : 'Save Changes',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (isBottomSheet) {
+        return Container(
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: inner,
+            ),
+          ),
         );
-      },
-    );
+      }
+
+      return Dialog(
+        backgroundColor: cardBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: isDark ? const BorderSide(color: Color(0xFF334155)) : BorderSide.none,
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: inner,
+        ),
+      );
+    }
+
+    final isMobileSheet = MediaQuery.of(context).size.width < 600;
+    if (isMobileSheet) {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) {
+          bool isSubmitting = false;
+          String? dialogError;
+          return StatefulBuilder(
+            builder: (sheetCtx, setSheetState) => buildFormContent(
+              sheetCtx,
+              setSheetState,
+              isBottomSheet: true,
+              isSubmitting: isSubmitting,
+              dialogError: dialogError,
+              updateState: (sub, err) => setSheetState(() {
+                isSubmitting = sub;
+                dialogError = err;
+              }),
+            ),
+          );
+        },
+      );
+    } else {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) {
+          bool isSubmitting = false;
+          String? dialogError;
+          return StatefulBuilder(
+            builder: (dialogContext, setDialogState) => buildFormContent(
+              dialogContext,
+              setDialogState,
+              isBottomSheet: false,
+              isSubmitting: isSubmitting,
+              dialogError: dialogError,
+              updateState: (sub, err) => setDialogState(() {
+                isSubmitting = sub;
+                dialogError = err;
+              }),
+            ),
+          );
+        },
+      );
+    }
   }
 
   void _confirmDeleteContact(ContactModel contact) {

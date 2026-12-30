@@ -1054,23 +1054,9 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       case 6:
         return const HelpSupportScreen();
       case 7:
-        return LegalDocumentScreen.privacyPolicy(
-          onBackToHome: () => setState(() {
-            _currentIndex = 0;
-            _mobileNavTab = 0;
-            _mobileToolOpened = false;
-          }),
-          onSwitchDocument: () => _switchTab(8),
-        );
+        return const LegalDocumentScreen.privacyPolicy();
       case 8:
-        return LegalDocumentScreen.termsAndConditions(
-          onBackToHome: () => setState(() {
-            _currentIndex = 0;
-            _mobileNavTab = 0;
-            _mobileToolOpened = false;
-          }),
-          onSwitchDocument: () => _switchTab(7),
-        );
+        return const LegalDocumentScreen.termsAndConditions();
       default:
         return CalculatorScreen(mobileTabNotifier: _calcMobileTabNotifier);
     }
@@ -2532,6 +2518,42 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
               ),
             ] else
               const Spacer(),
+          ] else if (!isWide && (_currentIndex == 7 || _currentIndex == 8)) ...[
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: () => _switchTab(_currentIndex == 7 ? 8 : 7),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _currentIndex == 7
+                          ? Icons.description_outlined
+                          : Icons.verified_user_outlined,
+                      size: 16,
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : const Color(0xFF1D4ED8),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _currentIndex == 7
+                          ? 'Terms & Conditions'
+                          : 'Privacy Policy',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF1D4ED8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ] else ...[
             if (isWide || (!_mobileToolOpened && _currentIndex < 5))
               const Spacer(),
