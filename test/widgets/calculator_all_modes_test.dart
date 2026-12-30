@@ -114,10 +114,10 @@ void main() {
       expect(find.text('STD'), findsOneWidget);
       expect(provider.runningTotal, closeTo(107.5, 0.01)); // 84 + 23.5
 
-      // 6. Switch to Length Converter -> Use Value in Standard Calc works
+      // 6. Switch to Length Converter -> Use 0.001 in Calculator works
       await _selectModeFromMenu(tester, 'STD', 'Length');
       expect(find.byType(UnitConverterView), findsOneWidget);
-      final useConvBtn = find.text('Use Value in Standard Calc');
+      final useConvBtn = find.text('Use 0.001 in Calculator');
       await tester.ensureVisible(useConvBtn);
       await tester.tap(useConvBtn);
       await tester.pump(const Duration(milliseconds: 250));
@@ -266,6 +266,159 @@ void main() {
         currencyProvider.quoteAmountController.text = '435435434324324324';
         currencyProvider.updateQuoteAmount('435435434324324324');
         await tester.pump(const Duration(milliseconds: 100));
+      },
+    );
+
+    test('All 9 new unit converters compute exact expected conversions', () {
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.temperature,
+          value: 1,
+          fromUnit: 'Celsius (°C)',
+          toUnit: 'Fahrenheit (°F)',
+        ),
+        closeTo(33.8, 0.0001),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.temperature,
+          value: -40,
+          fromUnit: 'Celsius (°C)',
+          toUnit: 'Fahrenheit (°F)',
+        ),
+        closeTo(-40, 0.0001),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.energy,
+          value: 1,
+          fromUnit: 'Joules (J)',
+          toUnit: 'Kilojoules (kJ)',
+        ),
+        closeTo(0.001, 1e-6),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.area,
+          value: 1,
+          fromUnit: 'Square meters (m²)',
+          toUnit: 'Square centimeters (cm²)',
+        ),
+        closeTo(10000, 1e-6),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.speed,
+          value: 1,
+          fromUnit: 'Meters per second (m/s)',
+          toUnit: 'Kilometers per hour (km/h)',
+        ),
+        closeTo(3.6, 1e-6),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.time,
+          value: 1,
+          fromUnit: 'Seconds (s)',
+          toUnit: 'Milliseconds (ms)',
+        ),
+        closeTo(1000, 1e-6),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.power,
+          value: 1,
+          fromUnit: 'Watts (W)',
+          toUnit: 'Kilowatts (kW)',
+        ),
+        closeTo(0.001, 1e-6),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.data,
+          value: 1,
+          fromUnit: 'Bytes (B)',
+          toUnit: 'Kilobytes (KB)',
+        ),
+        closeTo(0.001, 1e-6),
+      );
+      expect(
+        UnitConverterView.convert(
+          kind: ConverterKind.pressure,
+          value: 1,
+          fromUnit: 'Pascals (Pa)',
+          toUnit: 'Kilopascals (kPa)',
+        ),
+        closeTo(0.001, 1e-6),
+      );
+      expect(
+        UnitConverterView.formatValue(
+          UnitConverterView.convert(
+            kind: ConverterKind.angle,
+            value: 1,
+            fromUnit: 'Degrees (°)',
+            toUnit: 'Radians (rad)',
+          ),
+        ),
+        '0.0175',
+      );
+    });
+
+    testWidgets(
+      'Mobile (360x780): all 9 new converters render cleanly without overflow and apply value to calculator',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final cases = <(ConverterKind, String, String, double)>[
+          (ConverterKind.temperature, 'Temperature Converter', '33.8', 33.8),
+          (ConverterKind.energy, 'Energy Converter', '0.001', 0.001),
+          (ConverterKind.area, 'Area Converter', '10000', 10000.0),
+          (ConverterKind.speed, 'Speed Converter', '3.6', 3.6),
+          (ConverterKind.time, 'Time Converter', '1000', 1000.0),
+          (ConverterKind.power, 'Power Converter', '0.001', 0.001),
+          (ConverterKind.data, 'Data Converter', '0.001', 0.001),
+          (ConverterKind.pressure, 'Pressure Converter', '0.001', 0.001),
+          (ConverterKind.angle, 'Angle Converter', '0.0175', 0.017453292519943295),
+        ];
+
+        for (final (kind, title, expectedText, expectedVal) in cases) {
+          double? usedValue;
+          var closed = false;
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: UnitConverterView(
+                    kind: kind,
+                    onUseInStandard: (v) => usedValue = v,
+                    onClose: () => closed = true,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull, reason: 'Overflow in $title');
+          expect(find.text(title), findsOneWidget);
+          expect(find.text('CONVERTED VALUE'), findsOneWidget);
+          expect(find.text(expectedText), findsOneWidget);
+          expect(find.text('Use $expectedText in Calculator'), findsOneWidget);
+
+          await tester.tap(find.text('Use $expectedText in Calculator'));
+          await tester.pump();
+          expect(usedValue, closeTo(expectedVal, 1e-4));
+
+          await tester.tap(find.byTooltip('Back to Calculator'));
+          await tester.pump();
+          expect(closed, isTrue);
+        }
       },
     );
   });

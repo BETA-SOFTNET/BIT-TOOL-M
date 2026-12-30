@@ -22,6 +22,15 @@ enum CalculatorSubMode {
   volume,
   length,
   weight,
+  temperature,
+  energy,
+  area,
+  speed,
+  time,
+  power,
+  data,
+  pressure,
+  angle,
 }
 
 class CalculatorScreen extends StatefulWidget {
@@ -61,6 +70,55 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         return 'LEN';
       case CalculatorSubMode.weight:
         return 'MASS';
+      case CalculatorSubMode.temperature:
+        return 'TEMP';
+      case CalculatorSubMode.energy:
+        return 'ENG';
+      case CalculatorSubMode.area:
+        return 'AREA';
+      case CalculatorSubMode.speed:
+        return 'SPD';
+      case CalculatorSubMode.time:
+        return 'TIME';
+      case CalculatorSubMode.power:
+        return 'PWR';
+      case CalculatorSubMode.data:
+        return 'DATA';
+      case CalculatorSubMode.pressure:
+        return 'PRES';
+      case CalculatorSubMode.angle:
+        return 'ANG';
+    }
+  }
+
+  ConverterKind? _converterKindForSubMode(CalculatorSubMode mode) {
+    switch (mode) {
+      case CalculatorSubMode.volume:
+        return ConverterKind.volume;
+      case CalculatorSubMode.length:
+        return ConverterKind.length;
+      case CalculatorSubMode.weight:
+        return ConverterKind.weight;
+      case CalculatorSubMode.temperature:
+        return ConverterKind.temperature;
+      case CalculatorSubMode.energy:
+        return ConverterKind.energy;
+      case CalculatorSubMode.area:
+        return ConverterKind.area;
+      case CalculatorSubMode.speed:
+        return ConverterKind.speed;
+      case CalculatorSubMode.time:
+        return ConverterKind.time;
+      case CalculatorSubMode.power:
+        return ConverterKind.power;
+      case CalculatorSubMode.data:
+        return ConverterKind.data;
+      case CalculatorSubMode.pressure:
+        return ConverterKind.pressure;
+      case CalculatorSubMode.angle:
+        return ConverterKind.angle;
+      default:
+        return null;
     }
   }
 
@@ -2879,17 +2937,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         onUseBmiInCalc: (bmi) => _applyValueToStandard(calc, bmi),
       );
     }
-    if (_subMode == CalculatorSubMode.volume ||
-        _subMode == CalculatorSubMode.length ||
-        _subMode == CalculatorSubMode.weight) {
-      final kind = _subMode == CalculatorSubMode.volume
-          ? ConverterKind.volume
-          : (_subMode == CalculatorSubMode.length
-                ? ConverterKind.length
-                : ConverterKind.weight);
+    final converterKind = _converterKindForSubMode(_subMode);
+    if (converterKind != null) {
       return UnitConverterView(
-        kind: kind,
+        kind: converterKind,
         onUseInStandard: (val) => _applyValueToStandard(calc, val),
+        onClose: () => setState(() {
+          _subMode = CalculatorSubMode.standard;
+          _subModeDisplay = '0';
+        }),
       );
     }
 
@@ -3271,7 +3327,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   ) {
     const amber = Color(0xFFF59E0B);
     return PopupMenuButton<String>(
-      offset: const Offset(0, -340),
+      offset: const Offset(0, -400),
+      constraints: const BoxConstraints(maxHeight: 390, minWidth: 220),
       color: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (value) {
@@ -3304,6 +3361,33 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               break;
             case 'weight':
               _subMode = CalculatorSubMode.weight;
+              break;
+            case 'temperature':
+              _subMode = CalculatorSubMode.temperature;
+              break;
+            case 'energy':
+              _subMode = CalculatorSubMode.energy;
+              break;
+            case 'area':
+              _subMode = CalculatorSubMode.area;
+              break;
+            case 'speed':
+              _subMode = CalculatorSubMode.speed;
+              break;
+            case 'time':
+              _subMode = CalculatorSubMode.time;
+              break;
+            case 'power':
+              _subMode = CalculatorSubMode.power;
+              break;
+            case 'data':
+              _subMode = CalculatorSubMode.data;
+              break;
+            case 'pressure':
+              _subMode = CalculatorSubMode.pressure;
+              break;
+            case 'angle':
+              _subMode = CalculatorSubMode.angle;
               break;
           }
         });
@@ -3421,6 +3505,69 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           Icons.scale_outlined,
           'Weight and mass',
           _subMode == CalculatorSubMode.weight,
+          isDark,
+        ),
+        _modeMenuItem(
+          'temperature',
+          Icons.thermostat_outlined,
+          'Temperature',
+          _subMode == CalculatorSubMode.temperature,
+          isDark,
+        ),
+        _modeMenuItem(
+          'energy',
+          Icons.bolt_rounded,
+          'Energy',
+          _subMode == CalculatorSubMode.energy,
+          isDark,
+        ),
+        _modeMenuItem(
+          'area',
+          Icons.crop_square_rounded,
+          'Area',
+          _subMode == CalculatorSubMode.area,
+          isDark,
+        ),
+        _modeMenuItem(
+          'speed',
+          Icons.speed_rounded,
+          'Speed',
+          _subMode == CalculatorSubMode.speed,
+          isDark,
+        ),
+        _modeMenuItem(
+          'time',
+          Icons.schedule_rounded,
+          'Time',
+          _subMode == CalculatorSubMode.time,
+          isDark,
+        ),
+        _modeMenuItem(
+          'power',
+          Icons.flash_on_rounded,
+          'Power',
+          _subMode == CalculatorSubMode.power,
+          isDark,
+        ),
+        _modeMenuItem(
+          'data',
+          Icons.storage_rounded,
+          'Data',
+          _subMode == CalculatorSubMode.data,
+          isDark,
+        ),
+        _modeMenuItem(
+          'pressure',
+          Icons.speed_outlined,
+          'Pressure',
+          _subMode == CalculatorSubMode.pressure,
+          isDark,
+        ),
+        _modeMenuItem(
+          'angle',
+          Icons.explore_outlined,
+          'Angle',
+          _subMode == CalculatorSubMode.angle,
           isDark,
         ),
       ],
