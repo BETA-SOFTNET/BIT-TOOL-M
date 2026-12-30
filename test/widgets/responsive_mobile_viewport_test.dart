@@ -169,24 +169,27 @@ void main() {
         expect(err, isNull);
         expect(find.text('Mobile responsive note'), findsOneWidget);
 
-        // Return to Home and open Contacts
-        await tester.tap(find.text('Home'));
+        // Return to Home via Back button (bottom nav is hidden inside Notes)
+        expect(find.text('Home'), findsNothing);
+        await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.people_outline_rounded));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('Alexander Montgomery'), findsOneWidget);
 
-        // Return to Home and open Calendar
-        await tester.tap(find.text('Home'));
+        // Return to Home via Back button (bottom nav is hidden inside Contacts)
+        expect(find.text('Home'), findsNothing);
+        await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.calendar_today_outlined));
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
         expect(find.text('AGENDA'), findsOneWidget);
 
-        // Return to Home and open Keyboard
-        await tester.tap(find.text('Home'));
+        // Return to Home via Back button (bottom nav is hidden inside Calendar)
+        expect(find.text('Home'), findsNothing);
+        await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byIcon(Icons.keyboard_outlined));
         await tester.tap(find.byIcon(Icons.keyboard_outlined));
@@ -194,11 +197,16 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('Keyboard'), findsWidgets);
 
-        // Open Profile tab
+        // Return to Home via Back button (bottom nav is hidden inside Keyboard)
+        expect(find.text('Home'), findsNothing);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+
+        // Open Profile tab (bottom nav is visible on Home)
         await tester.tap(find.text('Profile'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('Switch another account'), findsOneWidget);
+        expect(find.text('Manage Account'), findsOneWidget);
         expect(find.text('Add another account'), findsOneWidget);
       });
     }
@@ -360,5 +368,90 @@ void main() {
       // Returns to main shell!
       expect(find.text('Bit tool'), findsWidgets);
     });
+
+    testWidgets(
+      'Mobile bottom nav hides inside all 5 tools, Settings, and Help & Support and reappears on Back',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(_createTestApp());
+        await tester.pumpAndSettle();
+
+        // Visible on Home Dashboard
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+
+        // Open each of the 5 modules and verify bottom nav hides, then returns on Back
+        for (final tool in [
+          'Calculator',
+          'Calendar',
+          'Contacts',
+          'Notes',
+          'Keyboard',
+        ]) {
+          final card = find.text(tool);
+          await tester.ensureVisible(card);
+          await tester.tap(card);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+
+          expect(find.text('Home'), findsNothing,
+              reason: 'Bottom nav should be hidden inside $tool');
+          expect(find.text('Profile'), findsNothing,
+              reason: 'Bottom nav should be hidden inside $tool');
+
+          await tester.tap(find.byTooltip('Back'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+
+          expect(find.text('Home'), findsOneWidget,
+              reason: 'Bottom nav should reappear after leaving $tool');
+          expect(find.text('Profile'), findsOneWidget,
+              reason: 'Bottom nav should reappear after leaving $tool');
+        }
+
+        // Open Settings via drawer -> bottom nav hidden -> Back restores it
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(find.text('Settings').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('Home'), findsNothing);
+        expect(find.text('Profile'), findsNothing);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+
+        // Returning from Settings lands on Profile (where bottom nav IS visible); switch to Home to open drawer
+        await tester.tap(find.text('Home'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        // Open Help & Support via drawer -> bottom nav hidden -> Back restores it
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.tap(find.text('Help & Support').last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('Home'), findsNothing);
+        expect(find.text('Profile'), findsNothing);
+
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+      },
+    );
   });
 }

@@ -204,9 +204,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       ),
                       const SizedBox(height: 18),
 
-                      // EMAIL ADDRESS
+                      // EMAIL ADDRESS *
                       Text(
-                        'EMAIL ADDRESS',
+                        'EMAIL ADDRESS *',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -232,7 +232,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'PHONE NUMBER',
+                                  'PHONE NUMBER *',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -265,7 +265,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'ROLE',
+                                  'ROLE *',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -389,8 +389,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                     }
 
                                     final email = emailController.text.trim();
-                                    if (email.isNotEmpty &&
-                                        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                                    if (email.isEmpty) {
+                                      setDialogState(() {
+                                        dialogError = 'Email Address is required.';
+                                      });
+                                      return;
+                                    }
+                                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
                                       setDialogState(() {
                                         dialogError = 'Please enter a valid email address.';
                                       });
@@ -398,7 +403,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                     }
 
                                     final phone = phoneController.text.trim();
-                                    if (phone.isNotEmpty && phone.length != 10) {
+                                    if (phone.isEmpty) {
+                                      setDialogState(() {
+                                        dialogError = 'Phone Number is required.';
+                                      });
+                                      return;
+                                    }
+                                    if (phone.length != 10) {
                                       setDialogState(() {
                                         dialogError = 'Please enter a valid 10-digit phone number.';
                                       });
@@ -407,11 +418,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
                                     final effectiveRole = selectedRole == 'Custom'
                                         ? customRoleController.text.trim()
-                                        : selectedRole;
-                                    if (selectedRole == 'Custom' &&
-                                        effectiveRole.isEmpty) {
+                                        : selectedRole.trim();
+                                    if (effectiveRole.isEmpty) {
                                       setDialogState(() {
-                                        dialogError = 'Please enter a custom role.';
+                                        dialogError = selectedRole == 'Custom'
+                                            ? 'Please enter a custom role.'
+                                            : 'Role is required.';
                                       });
                                       return;
                                     }

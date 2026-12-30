@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 class ScientificCalculatorPad extends StatefulWidget {
   final ValueChanged<String> onDisplayChanged;
   final ValueChanged<double> onResultCommitted;
+  final ValueNotifier<int?>? cursorNotifier;
 
   const ScientificCalculatorPad({
     super.key,
     required this.onDisplayChanged,
     required this.onResultCommitted,
+    this.cursorNotifier,
   });
 
   @override
@@ -26,77 +28,130 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
   bool _hasMemory = false;
   bool _justEvaluated = false;
 
-  void _updateDisplay(String next) {
+  int get _cursorPos =>
+      (widget.cursorNotifier?.value ?? _expr.length).clamp(0, _expr.length);
+
+  void _updateDisplay(String next, {int? nextCursor}) {
     setState(() => _expr = next);
+    widget.cursorNotifier?.value = (nextCursor ?? next.length).clamp(
+      0,
+      next.length,
+    );
     widget.onDisplayChanged(next);
   }
 
   void _appendDigit(String d) {
     if (_expr == 'Error' || _justEvaluated) {
       _justEvaluated = false;
-      _updateDisplay(d == '.' ? '0.' : d);
+      final next = d == '.' ? '0.' : d;
+      _updateDisplay(next, nextCursor: next.length);
       return;
     }
+    final pos = _cursorPos;
     if (d == '.') {
-      final lastSep = _expr.lastIndexOf(RegExp(r'[+\-*/×÷^(,]'));
-      final seg = lastSep >= 0 ? _expr.substring(lastSep + 1) : _expr;
-      if (seg.contains('.')) return;
+      final beforeRaw = _expr.substring(0, pos);
+      final afterRaw = _expr.substring(pos);
+      final beforeNorm = beforeRaw.replaceAll('mod', '%');
+      final afterNorm = afterRaw.replaceAll('mod', '%');
+      final sepPattern = RegExp(r'[+\-*/×÷^(,%]');
+      final leftSep = beforeNorm.lastIndexOf(sepPattern);
+      final rightSepMatch = sepPattern.firstMatch(afterNorm);
+      final segLeft = beforeNorm.substring(leftSep + 1);
+      final segRight = rightSepMatch != null
+          ? afterNorm.substring(0, rightSepMatch.start)
+          : afterNorm;
+      if ('$segLeft$segRight'.contains('.')) return;
       if (_expr == '0') {
-        _updateDisplay('0.');
-      } else if (lastSep == _expr.length - 1) {
-        _updateDisplay('${_expr}0.');
+        _updateDisplay('0.', nextCursor: 2);
+      } else if (segLeft.isEmpty) {
+        final next = '$beforeRaw' '0.' '$afterRaw';
+        _updateDisplay(next, nextCursor: pos + 2);
       } else {
-        _updateDisplay('$_expr.');
+        final next = '$beforeRaw.$afterRaw';
+        _updateDisplay(next, nextCursor: pos + 1);
       }
       return;
     }
     if (_expr == '0') {
-      _updateDisplay(d);
+      _updateDisplay(d, nextCursor: d.length);
     } else {
-      _updateDisplay('$_expr$d');
+      final next = _expr.replaceRange(pos, pos, d);
+      _updateDisplay(next, nextCursor: pos + d.length);
     }
   }
 
   void _appendToken(String token) {
     if (_expr == 'Error') {
       _expr = '0';
+      widget.cursorNotifier?.value = 1;
     }
     _justEvaluated = false;
     if (_expr == '0' && token != ')') {
-      _updateDisplay(token);
+      _updateDisplay(token, nextCursor: token.length);
     } else {
-      _updateDisplay('$_expr$token');
+      final pos = _cursorPos;
+      final next = _expr.replaceRange(pos, pos, token);
+      _updateDisplay(next, nextCursor: pos + token.length);
     }
+  }
+
+  void _appendPercent() {
+    if (_expr == 'Error' || _expr == '0' || _expr.isEmpty) return;
+    final pos = _cursorPos;
+    if (pos == 0) return;
+    final before = _expr.substring(0, pos);
+    final last = before[before.length - 1];
+    if ('+-×÷^('.contains(last) || before.endsWith('mod')) return;
+    _justEvaluated = false;
+    final next = _expr.replaceRange(pos, pos, '%');
+    _updateDisplay(next, nextCursor: pos + 1);
   }
 
   void _appendOp(String op) {
     if (_expr == 'Error') {
       _expr = '0';
+      widget.cursorNotifier?.value = 1;
     }
     _justEvaluated = false;
     if (_expr.isEmpty) {
-      _updateDisplay('0$op');
+      _updateDisplay('0$op', nextCursor: 1 + op.length);
       return;
     }
-    final last = _expr[_expr.length - 1];
-    if ('+-×÷^%'.contains(last) && op != '-') {
-      _updateDisplay('${_expr.substring(0, _expr.length - 1)}$op');
-    } else {
-      _updateDisplay('$_expr$op');
+    final pos = _cursorPos;
+    final before = _expr.substring(0, pos);
+    final after = _expr.substring(pos);
+    if (op != '-' && before.endsWith('mod')) {
+      final nextBefore = before.substring(0, before.length - 3) + op;
+      _updateDisplay('$nextBefore$after', nextCursor: nextBefore.length);
+      return;
     }
+    if (before.isNotEmpty) {
+      final last = before[before.length - 1];
+      if ('+-×÷^'.contains(last) && op != '-') {
+        final nextBefore = before.substring(0, before.length - 1) + op;
+        _updateDisplay('$nextBefore$after', nextCursor: nextBefore.length);
+        return;
+      }
+    }
+    final next = '$before$op$after';
+    _updateDisplay(next, nextCursor: pos + op.length);
   }
 
   void _clear() {
     _justEvaluated = false;
-    _updateDisplay('0');
+    _updateDisplay('0', nextCursor: 1);
   }
 
   void _backspace() {
-    if (_expr == 'Error' || _expr.length <= 1) {
+    if (_expr == 'Error' || _expr == '0') {
       _justEvaluated = false;
-      _updateDisplay('0');
+      _updateDisplay('0', nextCursor: 1);
       return;
     }
+    final pos = _cursorPos;
+    if (pos == 0) return;
+    final before = _expr.substring(0, pos);
+    final after = _expr.substring(pos);
     const funcTokens = [
       'asin(',
       'acos(',
@@ -112,16 +167,27 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
       'log(',
       'ln(',
       'exp(',
+      'mod',
     ];
     for (final t in funcTokens) {
-      if (_expr.endsWith(t)) {
-        final next = _expr.substring(0, _expr.length - t.length);
-        _updateDisplay(next.isEmpty ? '0' : next);
+      if (before.endsWith(t)) {
+        final nextBefore = before.substring(0, before.length - t.length);
+        final next = '$nextBefore$after';
+        if (next.isEmpty) {
+          _updateDisplay('0', nextCursor: 1);
+        } else {
+          _updateDisplay(next, nextCursor: nextBefore.length);
+        }
         return;
       }
     }
-    final next = _expr.substring(0, _expr.length - 1);
-    _updateDisplay(next.isEmpty ? '0' : next);
+    final nextBefore = before.substring(0, before.length - 1);
+    final next = '$nextBefore$after';
+    if (next.isEmpty) {
+      _updateDisplay('0', nextCursor: 1);
+    } else {
+      _updateDisplay(next, nextCursor: nextBefore.length);
+    }
   }
 
   void _toggleSign() {
@@ -173,7 +239,7 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
       final normalized = raw
           .replaceAll('×', '*')
           .replaceAll('÷', '/')
-          .replaceAll('mod', '%')
+          .replaceAll('−', '-')
           .replaceAll(' ', '');
       return _SciExpressionParser(normalized, isDeg: _isDeg).parse();
     } catch (_) {
@@ -298,45 +364,85 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
         ),
         const SizedBox(height: 8),
 
-        // Trigonometry & Function Dropdown Pills
+        // Trigonometry, Function & compact right-aligned % button on one row
         Row(
           children: [
-            _buildDropdownChip(
-              isDark: isDark,
-              icon: Icons.change_history_rounded,
-              label: 'Trigonometry',
-              items: const ['sin', 'cos', 'tan', 'asin', 'acos', 'atan'],
-              onSelected: (fn) => _appendToken('$fn('),
+            Flexible(
+              child: _buildDropdownChip(
+                isDark: isDark,
+                icon: Icons.change_history_rounded,
+                label: 'Trigonometry',
+                items: const ['sin', 'cos', 'tan', 'asin', 'acos', 'atan'],
+                onSelected: (fn) => _appendToken('$fn('),
+              ),
             ),
-            const SizedBox(width: 8),
-            _buildDropdownChip(
-              isDark: isDark,
-              icon: Icons.functions_rounded,
-              label: 'Function',
-              items: const ['|x|', '⌊x⌋', '⌈x⌉', 'rand', '10^x', '2^x'],
-              onSelected: (fn) {
-                switch (fn) {
-                  case '|x|':
-                    _applyUnary((x) => x.abs());
-                    break;
-                  case '⌊x⌋':
-                    _applyUnary((x) => x.floorToDouble());
-                    break;
-                  case '⌈x⌉':
-                    _applyUnary((x) => x.ceilToDouble());
-                    break;
-                  case 'rand':
-                    _justEvaluated = true;
-                    _updateDisplay(_format(math.Random().nextDouble()));
-                    break;
-                  case '10^x':
-                    _applyUnary((x) => math.pow(10, x).toDouble());
-                    break;
-                  case '2^x':
-                    _applyUnary((x) => math.pow(2, x).toDouble());
-                    break;
-                }
-              },
+            const SizedBox(width: 6),
+            Flexible(
+              child: _buildDropdownChip(
+                isDark: isDark,
+                icon: Icons.functions_rounded,
+                label: 'Function',
+                items: const ['|x|', '⌊x⌋', '⌈x⌉', 'rand', '10^x', '2^x'],
+                onSelected: (fn) {
+                  switch (fn) {
+                    case '|x|':
+                      _applyUnary((x) => x.abs());
+                      break;
+                    case '⌊x⌋':
+                      _applyUnary((x) => x.floorToDouble());
+                      break;
+                    case '⌈x⌉':
+                      _applyUnary((x) => x.ceilToDouble());
+                      break;
+                    case 'rand':
+                      _justEvaluated = true;
+                      _updateDisplay(_format(math.Random().nextDouble()));
+                      break;
+                    case '10^x':
+                      _applyUnary((x) => math.pow(10, x).toDouble());
+                      break;
+                    case '2^x':
+                      _applyUnary((x) => math.pow(2, x).toDouble());
+                      break;
+                  }
+                },
+              ),
+            ),
+            const Spacer(),
+            const SizedBox(width: 6),
+            Tooltip(
+              message: 'Percentage',
+              child: Material(
+                color: isDark
+                    ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                    : const Color(0xFFECFDF5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(
+                    color: isDark
+                        ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                        : const Color(0xFFA7F3D0),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _appendPercent,
+                  child: const SizedBox(
+                    width: 40,
+                    height: 31,
+                    child: Center(
+                      child: Text(
+                        '%',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -548,12 +654,16 @@ class _ScientificCalculatorPadState extends State<ScientificCalculatorPad> {
               color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
             ),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
               ),
             ),
             const SizedBox(width: 4),
@@ -668,15 +778,17 @@ class _SciExpressionParser {
   }
 
   double _parseExpr() {
-    var left = _parseTerm();
+    var left = _parseTerm().$1;
     while (_pos < _input.length) {
       final ch = _input[_pos];
       if (ch == '+') {
         _pos++;
-        left += _parseTerm();
+        final (rhs, isPct) = _parseTerm();
+        left = isPct ? left + (left * rhs) : left + rhs;
       } else if (ch == '-') {
         _pos++;
-        left -= _parseTerm();
+        final (rhs, isPct) = _parseTerm();
+        left = isPct ? left - (left * rhs) : left - rhs;
       } else {
         break;
       }
@@ -684,53 +796,74 @@ class _SciExpressionParser {
     return left;
   }
 
-  double _parseTerm() {
-    var left = _parseFactor();
+  (double, bool) _parseTerm() {
+    var (left, leftIsPct) = _parseFactorWithPct();
+    var singleTerm = true;
     while (_pos < _input.length) {
       final ch = _input[_pos];
       if (ch == '*') {
+        singleTerm = false;
         _pos++;
         left *= _parseFactor();
       } else if (ch == '/') {
+        singleTerm = false;
         _pos++;
         final r = _parseFactor();
         if (r == 0) throw const FormatException('Div0');
         left /= r;
-      } else if (ch == '%') {
-        _pos++;
+      } else if (_input.startsWith('mod', _pos)) {
+        singleTerm = false;
+        _pos += 3;
         final r = _parseFactor();
         if (r == 0) throw const FormatException('Mod0');
         left %= r;
-      } else if (ch == '(' || ch == 'π' || RegExp(r'[a-zA-Z]').hasMatch(ch)) {
+      } else if (ch == '(' ||
+          ch == 'π' ||
+          RegExp(r'[a-zA-Z0-9.]').hasMatch(ch)) {
+        singleTerm = false;
         left *= _parseFactor();
       } else {
         break;
       }
     }
-    return left;
+    return (left, singleTerm && leftIsPct);
   }
 
-  double _parseFactor() {
+  double _parseFactor() => _parseFactorWithPct().$1;
+
+  (double, bool) _parseFactorWithPct() {
     if (_pos < _input.length) {
       if (_input[_pos] == '+') {
         _pos++;
-        return _parseFactor();
+        return _parseFactorWithPct();
       }
       if (_input[_pos] == '-') {
         _pos++;
-        return -_parseFactor();
+        final (val, isPct) = _parseFactorWithPct();
+        return (-val, isPct);
       }
     }
-    return _parsePower();
+    return _parsePowerWithPct();
   }
 
-  double _parsePower() {
-    final base = _parsePrimary();
+  (double, bool) _parsePowerWithPct() {
+    final (base, baseIsPct) = _parsePrimaryWithPct();
     if (_pos < _input.length && _input[_pos] == '^') {
       _pos++;
-      return math.pow(base, _parseFactor()).toDouble();
+      return (math.pow(base, _parseFactor()).toDouble(), false);
     }
-    return base;
+    return (base, baseIsPct);
+  }
+
+  (double, bool) _parsePrimaryWithPct() {
+    var val = _parsePrimary();
+    var isPct = false;
+    while (_pos < _input.length && _input[_pos] == '%') {
+      _pos++;
+      val /= 100.0;
+      isPct = true;
+    }
+    return (val, isPct);
   }
 
   double _parsePrimary() {

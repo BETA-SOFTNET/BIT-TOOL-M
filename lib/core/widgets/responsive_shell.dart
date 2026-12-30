@@ -1939,7 +1939,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                               if (_currentIndex != 5) {
                                 _previousIndex = _currentIndex;
                               }
-                              setState(() => _currentIndex = 5);
+                              setState(() {
+                                _currentIndex = 5;
+                                _mobileNavTab = 1;
+                                _mobileToolOpened = true;
+                              });
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
@@ -2009,7 +2013,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                         if (_currentIndex != 5) {
                           _previousIndex = _currentIndex;
                         }
-                        setState(() => _currentIndex = 5);
+                        setState(() {
+                          _currentIndex = 5;
+                          _mobileNavTab = 1;
+                          _mobileToolOpened = true;
+                        });
                       },
                     ),
                     FutureBuilder<List<Map<String, dynamic>>>(
@@ -2191,6 +2199,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         : (_mobileNavTab == 0 && !_mobileToolOpened);
     final bool isMobileProfileHome =
         !isWide && _mobileNavTab == 1 && !_mobileToolOpened;
+    final bool showMobileBottomNav = !isWide && !_mobileToolOpened;
 
     return PopScope(
       canPop: isOnHome,
@@ -2258,18 +2267,19 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
                                         ? 4
                                         : 12,
                                     (_mobileToolOpened && _currentIndex == 0)
-                                        ? 70
+                                        ? 6
                                         : 0,
                                   ),
                             child: _buildMobileBody(isDark),
                           ),
                         ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: _buildBottomNav(isDark),
-                        ),
+                        if (showMobileBottomNav)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: _buildBottomNav(isDark),
+                          ),
                       ],
                     ),
             ),

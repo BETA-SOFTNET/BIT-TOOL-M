@@ -27,6 +27,7 @@ class CalculatorProvider extends ChangeNotifier {
   // --- Workspace: Tape state ---
   final List<TapeEntry> _tapeEntries = [];
   String _currentInput = '0';
+  int? _cursorPosition;
   bool _hasTypedInput = false;
   String _pendingOperator = '+'; // default operator for next entry
   double _runningTotal = 0.0;
@@ -101,6 +102,13 @@ class CalculatorProvider extends ChangeNotifier {
   // --- Workspace Getters ---
   List<TapeEntry> get tapeEntries => List.unmodifiable(_tapeEntries);
   String get currentInput => _currentInput;
+  int get cursorPosition =>
+      (_cursorPosition ?? _currentInput.length).clamp(0, _currentInput.length);
+
+  /// Updates the active editing cursor index within [currentInput].
+  void setCursorPosition(int position) {
+    _cursorPosition = position.clamp(0, _currentInput.length);
+  }
   String get pendingOperator => _pendingOperator;
   double get runningTotal => _runningTotal;
   bool get hasBase => _hasBase;
@@ -205,6 +213,7 @@ class CalculatorProvider extends ChangeNotifier {
     // calculations never leak into another account.
     _tapeEntries.clear();
     _currentInput = '0';
+    _cursorPosition = null;
     _hasTypedInput = false;
     _pendingOperator = '+';
     _runningTotal = 0.0;
@@ -949,30 +958,43 @@ class CalculatorProvider extends ChangeNotifier {
   void enterDigit(String char) {
     if (_currentInput == 'Error') {
       _currentInput = '0';
+      _cursorPosition = null;
     }
+    var pos = cursorPosition;
     if (char == '.') {
-      // Allow decimal point in the last number segment of an expression
-      final lastSep = _currentInput.lastIndexOf(RegExp(r'[+\-*/×÷^(]'));
-      final currentSegment = lastSep >= 0
-          ? _currentInput.substring(lastSep + 1)
-          : _currentInput;
+      // Allow decimal point in the active number segment around the cursor
+      final sepPattern = RegExp(r'[+\-*/×÷^(,%]');
+      final leftPart = _currentInput.substring(0, pos);
+      final rightPart = _currentInput.substring(pos);
+      final leftSep = leftPart.lastIndexOf(sepPattern);
+      final rightSepMatch = sepPattern.firstMatch(rightPart);
+      final segStart = leftSep + 1;
+      final segEnd = rightSepMatch != null
+          ? pos + rightSepMatch.start
+          : _currentInput.length;
+      final currentSegment = _currentInput.substring(segStart, segEnd);
       if (currentSegment.contains('.')) return;
       if (_currentInput.isEmpty || _currentInput == '0') {
         _currentInput = '0.';
-      } else if (lastSep == _currentInput.length - 1) {
-        _currentInput += '0.';
+        _cursorPosition = 2;
+      } else if (pos == segStart) {
+        _currentInput = _currentInput.replaceRange(pos, pos, '0.');
+        _cursorPosition = pos + 2;
       } else {
-        _currentInput += '.';
+        _currentInput = _currentInput.replaceRange(pos, pos, '.');
+        _cursorPosition = pos + 1;
       }
     } else {
       if (_currentInput == '0') {
         _currentInput = char;
+        _cursorPosition = char.length;
       } else {
         if (!_isExpression(_currentInput) &&
             _currentInput.replaceAll('.', '').length >= 15) {
           return;
         }
-        _currentInput += char;
+        _currentInput = _currentInput.replaceRange(pos, pos, char);
+        _cursorPosition = pos + char.length;
       }
     }
     _hasTypedInput = true;
@@ -1099,6 +1121,7 @@ class CalculatorProvider extends ChangeNotifier {
     );
 
     _currentInput = '0';
+    _cursorPosition = null;
     _hasTypedInput = false;
     _pendingOperator = '+';
     _display = '0';
@@ -1146,6 +1169,7 @@ class CalculatorProvider extends ChangeNotifier {
     _persistenceEpoch++;
     _tapeEntries.clear();
     _currentInput = '0';
+    _cursorPosition = null;
     _hasTypedInput = false;
     _pendingOperator = '+';
     _runningTotal = 0.0;
@@ -1161,6 +1185,7 @@ class CalculatorProvider extends ChangeNotifier {
 
   void clear() {
     _currentInput = '0';
+    _cursorPosition = null;
     _hasTypedInput = false;
     _display = '0';
     _equation = '';
@@ -1168,27 +1193,36 @@ class CalculatorProvider extends ChangeNotifier {
   }
 
   void backspace() {
-    if (_currentInput == 'Error' || _currentInput.length <= 1 || _currentInput == '0') {
+    if (_currentInput == 'Error' || _currentInput == '0') {
       _currentInput = '0';
+      _cursorPosition = null;
       _hasTypedInput = false;
     } else {
+      final pos = cursorPosition;
+      if (pos == 0) {
+        return;
+      }
+      final before = _currentInput.substring(0, pos);
+      final after = _currentInput.substring(pos);
       const funcTokens = ['sin(', 'cos(', 'tan(', 'log(', 'ln('];
       bool removedToken = false;
       for (final token in funcTokens) {
-        if (_currentInput.endsWith(token)) {
-          _currentInput = _currentInput.substring(
-            0,
-            _currentInput.length - token.length,
-          );
+        if (before.endsWith(token)) {
+          final nextBefore = before.substring(0, before.length - token.length);
+          _currentInput = '$nextBefore$after';
+          _cursorPosition = nextBefore.length;
           removedToken = true;
           break;
         }
       }
       if (!removedToken) {
-        _currentInput = _currentInput.substring(0, _currentInput.length - 1);
+        final nextBefore = before.substring(0, before.length - 1);
+        _currentInput = '$nextBefore$after';
+        _cursorPosition = nextBefore.length;
       }
       if (_currentInput.isEmpty || _currentInput == '-') {
         _currentInput = '0';
+        _cursorPosition = null;
         _hasTypedInput = false;
       }
     }

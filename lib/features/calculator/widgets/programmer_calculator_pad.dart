@@ -8,11 +8,13 @@ enum ProgWordSize { qword, dword, word, byte }
 class ProgrammerCalculatorPad extends StatefulWidget {
   final ValueChanged<String> onDisplayChanged;
   final ValueChanged<double> onResultCommitted;
+  final ValueNotifier<int?>? cursorNotifier;
 
   const ProgrammerCalculatorPad({
     super.key,
     required this.onDisplayChanged,
     required this.onResultCommitted,
+    this.cursorNotifier,
   });
 
   @override
@@ -100,33 +102,86 @@ class _ProgrammerCalculatorPadState extends State<ProgrammerCalculatorPad> {
     }
   }
 
-  void _syncDisplay() {
-    widget.onDisplayChanged(_formatInBase(_currentVal, _base));
+  void _syncDisplay({int? nextCursor}) {
+    final text = _formatInBase(_currentVal, _base);
+    widget.cursorNotifier?.value =
+        (nextCursor ?? text.length).clamp(0, text.length);
+    widget.onDisplayChanged(text);
   }
 
   void _onDigitTap(String digit) {
     if (!_isDigitEnabled(digit)) return;
     final d = int.parse(digit, radix: _radix);
+    int? nextCursor;
     setState(() {
       if (_freshEntry) {
         _currentVal = _applyMask(d);
         _freshEntry = false;
+        nextCursor = _formatInBase(_currentVal, _base).length;
       } else {
-        _currentVal = _applyMask((_currentVal * _radix) + d);
+        final formatted = _formatInBase(_currentVal, _base);
+        final rawCursor =
+            (widget.cursorNotifier?.value ?? formatted.length)
+                .clamp(0, formatted.length);
+        if (rawCursor < formatted.length) {
+          final strippedBefore =
+              formatted.substring(0, rawCursor).replaceAll(' ', '');
+          final stripped = formatted.replaceAll(' ', '');
+          final nextStr = stripped.replaceRange(
+            strippedBefore.length,
+            strippedBefore.length,
+            digit.toUpperCase(),
+          );
+          final parsed = int.tryParse(nextStr, radix: _radix);
+          if (parsed != null) {
+            _currentVal = _applyMask(parsed);
+            nextCursor = rawCursor + 1;
+          }
+        } else {
+          _currentVal = _applyMask((_currentVal * _radix) + d);
+        }
       }
     });
-    _syncDisplay();
+    _syncDisplay(nextCursor: nextCursor);
   }
 
   void _onBackspace() {
+    int? nextCursor;
     setState(() {
       if (_freshEntry) {
         _currentVal = 0;
       } else {
-        _currentVal = _applyMask(_currentVal ~/ _radix);
+        final formatted = _formatInBase(_currentVal, _base);
+        final rawCursor =
+            (widget.cursorNotifier?.value ?? formatted.length)
+                .clamp(0, formatted.length);
+        if (rawCursor == 0) {
+          nextCursor = 0;
+          return;
+        }
+        if (rawCursor < formatted.length) {
+          final strippedBefore =
+              formatted.substring(0, rawCursor).replaceAll(' ', '');
+          if (strippedBefore.isEmpty) {
+            nextCursor = 0;
+            return;
+          }
+          final stripped = formatted.replaceAll(' ', '');
+          final nextStr = stripped.replaceRange(
+            strippedBefore.length - 1,
+            strippedBefore.length,
+            '',
+          );
+          _currentVal = nextStr.isEmpty
+              ? 0
+              : _applyMask(int.tryParse(nextStr, radix: _radix) ?? 0);
+          nextCursor = (rawCursor - 1).clamp(0, formatted.length);
+        } else {
+          _currentVal = _applyMask(_currentVal ~/ _radix);
+        }
       }
     });
-    _syncDisplay();
+    _syncDisplay(nextCursor: nextCursor);
   }
 
   void _onClear() {

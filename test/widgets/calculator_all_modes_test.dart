@@ -421,5 +421,276 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'Mobile (360x780): Currency converter always shows Use tape total switch even when tape total is 0',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final calcProvider = CalculatorProvider(null, _StubCalcApiService());
+        final currencyProvider = CurrencyConverterProvider();
+        expect(calcProvider.runningTotal, 0.0);
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<CalculatorProvider>.value(
+                value: calcProvider,
+              ),
+              ChangeNotifierProvider<CurrencyConverterProvider>.value(
+                value: currencyProvider,
+              ),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(body: CalculatorScreen()),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+
+        await tester.tap(find.text('INR'));
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('LIVE CURRENCY CONVERTER'), findsOneWidget);
+        expect(find.text('Use tape total'), findsOneWidget);
+        expect(find.byType(Switch), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Scientific calculator mod, decimals, backspace, operator replacement, and functions work end-to-end',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        String display = '0';
+        double? lastCommitted;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: ScientificCalculatorPad(
+                  onDisplayChanged: (v) => display = v,
+                  onResultCommitted: (v) => lastCommitted = v,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Future<void> tapKey(String label) async {
+          await tester.tap(find.text(label).last);
+          await tester.pump();
+        }
+
+        // 10 mod 3 = 1
+        await tapKey('1');
+        await tapKey('0');
+        await tapKey('mod');
+        await tapKey('3');
+        await tapKey('=');
+        expect(display, '1');
+        expect(lastCommitted, closeTo(1.0, 1e-6));
+
+        // 10.5 mod 2.5 = 0.5 (decimal works after mod!)
+        await tapKey('C');
+        await tapKey('1');
+        await tapKey('0');
+        await tapKey('.');
+        await tapKey('5');
+        await tapKey('mod');
+        await tapKey('2');
+        await tapKey('.');
+        await tapKey('5');
+        expect(display, '10.5mod2.5');
+        await tapKey('=');
+        expect(display, '0.5');
+        expect(lastCommitted, closeTo(0.5, 1e-6));
+
+        // Backspace deletes whole 'mod' token
+        await tapKey('C');
+        await tapKey('1');
+        await tapKey('0');
+        await tapKey('mod');
+        await tester.tap(find.byIcon(Icons.backspace_outlined));
+        await tester.pump();
+        expect(display, '10');
+
+        // Replacing 'mod' with '+' works: 10 mod + 5 = 15
+        await tapKey('mod');
+        await tapKey('+');
+        await tapKey('5');
+        expect(display, '10+5');
+        await tapKey('=');
+        expect(display, '15');
+
+        // Division/mod by 0 shows Error cleanly
+        await tapKey('C');
+        await tapKey('1');
+        await tapKey('0');
+        await tapKey('mod');
+        await tapKey('0');
+        await tapKey('=');
+        expect(display, 'Error');
+
+        // 5! = 120
+        await tapKey('C');
+        await tapKey('5');
+        await tapKey('n!');
+        expect(display, '120');
+
+        // Percentage (%) standalone, multiplication, add, subtract, and chained
+        await tapKey('C');
+        await tapKey('5');
+        await tapKey('0');
+        await tapKey('%');
+        expect(display, '50%');
+        await tapKey('=');
+        expect(display, '0.5');
+
+        await tapKey('C');
+        await tapKey('2');
+        await tapKey('0');
+        await tapKey('0');
+        await tapKey('+');
+        await tapKey('1');
+        await tapKey('0');
+        await tapKey('%');
+        await tapKey('=');
+        expect(display, '220');
+
+        await tapKey('C');
+        await tapKey('2');
+        await tapKey('0');
+        await tapKey('0');
+        await tapKey('-');
+        await tapKey('1');
+        await tapKey('0');
+        await tapKey('%');
+        await tapKey('=');
+        expect(display, '180');
+
+        await tapKey('C');
+        await tapKey('2');
+        await tapKey('0');
+        await tapKey('0');
+        await tapKey('×');
+        await tapKey('1');
+        await tapKey('5');
+        await tapKey('%');
+        await tapKey('=');
+        expect(display, '30');
+
+        await tapKey('C');
+        await tapKey('5');
+        await tapKey('0');
+        await tapKey('%');
+        await tapKey('+');
+        await tapKey('1');
+        expect(display, '50%+1');
+        await tapKey('=');
+        expect(display, '1.5');
+      },
+    );
+
+    test('Standard Calculator cursor index supports mid-number insert and delete', () {
+      final calc = CalculatorProvider(null, _StubCalcApiService());
+      for (final d in ['6', '2', '6', '2', '9']) {
+        calc.enterDigit(d);
+      }
+      expect(calc.currentInput, '62629');
+      expect(calc.cursorPosition, 5);
+
+      // Move cursor to index 2 and insert '7' -> '627629'
+      calc.setCursorPosition(2);
+      calc.enterDigit('7');
+      expect(calc.currentInput, '627629');
+      expect(calc.cursorPosition, 3);
+
+      // Backspace deletes '7' right before cursor -> '62629'
+      calc.backspace();
+      expect(calc.currentInput, '62629');
+      expect(calc.cursorPosition, 2);
+
+      // At index 0, backspace is a safe no-op
+      calc.setCursorPosition(0);
+      calc.backspace();
+      expect(calc.currentInput, '62629');
+      expect(calc.cursorPosition, 0);
+    });
+
+    testWidgets(
+      'Scientific calculator aligns %, Trigonometry, and Function on one row and edits at cursor index',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        String display = '0';
+        final cursor = ValueNotifier<int?>(null);
+        addTearDown(cursor.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(10),
+                child: ScientificCalculatorPad(
+                  cursorNotifier: cursor,
+                  onDisplayChanged: (v) => display = v,
+                  onResultCommitted: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+
+        // Trigonometry, Function, and % all share the same row and % is compact at the right
+        final trigRect = tester.getRect(find.text('Trigonometry'));
+        final funcRect = tester.getRect(find.text('Function'));
+        final pctRect = tester.getRect(find.text('%'));
+        expect((trigRect.center.dy - pctRect.center.dy).abs(), lessThan(6));
+        expect((funcRect.center.dy - pctRect.center.dy).abs(), lessThan(6));
+        expect(pctRect.left, greaterThan(funcRect.right));
+        expect(pctRect.width, lessThan(45));
+
+        // Mid-number cursor editing in Scientific Calculator
+        for (final d in ['1', '2', '3', '4', '5']) {
+          await tester.tap(find.text(d).last);
+          await tester.pump();
+        }
+        expect(display, '12345');
+
+        cursor.value = 2;
+        await tester.tap(find.text('9').last);
+        await tester.pump();
+        expect(display, '129345');
+        expect(cursor.value, 3);
+
+        await tester.tap(find.byIcon(Icons.backspace_outlined));
+        await tester.pump();
+        expect(display, '12345');
+        expect(cursor.value, 2);
+      },
+    );
   });
 }

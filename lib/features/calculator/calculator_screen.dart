@@ -47,6 +47,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   final FocusNode _keyboardFocusNode = FocusNode(
     debugLabel: 'CalculatorKeyboardFocus',
   );
+  final FocusNode _displayFocusNode = FocusNode(
+    debugLabel: 'CalculatorDisplayFocus',
+  );
+  final TextEditingController _displayCtrl = TextEditingController(text: '0');
+  final ValueNotifier<int?> _subModeCursor = ValueNotifier<int?>(null);
+  bool _isSyncingDisplay = false;
+  CalculatorProvider? _activeCalcRef;
   bool _showHistoryList = false;
   int _mobileTab = 0; // 0: Calculator, 1: Cross-App History
   CalculatorSubMode _subMode = CalculatorSubMode.standard;
@@ -123,6 +130,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   }
 
   void _applyValueToStandard(CalculatorProvider calc, double value) {
+    _subModeCursor.value = null;
     setState(() {
       _subMode = CalculatorSubMode.standard;
       _subModeDisplay = '0';
@@ -130,9 +138,72 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     calc.commitComputedValue(value);
   }
 
+  void _onDisplaySelectionChanged() {
+    if (_isSyncingDisplay) return;
+    final offset = _displayCtrl.selection.baseOffset;
+    if (offset < 0) return;
+    final isSubMode = _subMode == CalculatorSubMode.scientific ||
+        _subMode == CalculatorSubMode.programmer;
+    if (isSubMode) {
+      _subModeCursor.value = offset.clamp(0, _displayCtrl.text.length);
+    } else {
+      _activeCalcRef?.setCursorPosition(offset);
+    }
+  }
+
+  Widget _buildEditableDisplay({
+    required CalculatorProvider calc,
+    required String text,
+    required double fontSize,
+    required Color color,
+    bool centerWhenShort = false,
+  }) {
+    _activeCalcRef = calc;
+    final isSubMode = _subMode == CalculatorSubMode.scientific ||
+        _subMode == CalculatorSubMode.programmer;
+    final desiredOffset = (isSubMode
+            ? (_subModeCursor.value ?? text.length)
+            : calc.cursorPosition)
+        .clamp(0, text.length);
+
+    if (_displayCtrl.text != text ||
+        _displayCtrl.selection.baseOffset != desiredOffset ||
+        _displayCtrl.selection.extentOffset != desiredOffset) {
+      _isSyncingDisplay = true;
+      _displayCtrl.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: desiredOffset),
+      );
+      _isSyncingDisplay = false;
+    }
+
+    return TextField(
+      controller: _displayCtrl,
+      focusNode: _displayFocusNode,
+      readOnly: true,
+      showCursor: true,
+      cursorColor: const Color(0xFF2563EB),
+      cursorWidth: 2.2,
+      enableInteractiveSelection: true,
+      keyboardType: TextInputType.none,
+      maxLines: 1,
+      textAlign:
+          centerWhenShort && text.length >= 12 ? TextAlign.center : TextAlign.right,
+      scrollPadding: EdgeInsets.zero,
+      style: TextStyle(
+        fontSize: fontSize,
+        fontWeight: FontWeight.bold,
+        color: color,
+      ),
+      decoration: const InputDecoration.collapsed(hintText: ''),
+      onTap: _onDisplaySelectionChanged,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _displayCtrl.addListener(_onDisplaySelectionChanged);
     if (widget.mobileTabNotifier != null) {
       _mobileTab = widget.mobileTabNotifier!.value;
       widget.mobileTabNotifier!.addListener(_onExternalMobileTabChanged);
@@ -148,6 +219,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   @override
   void dispose() {
     widget.mobileTabNotifier?.removeListener(_onExternalMobileTabChanged);
+    _displayCtrl.removeListener(_onDisplaySelectionChanged);
+    _displayCtrl.dispose();
+    _displayFocusNode.dispose();
+    _subModeCursor.dispose();
     _tapeScrollController.dispose();
     _keyboardFocusNode.dispose();
     super.dispose();
@@ -155,7 +230,11 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
 
   bool _isEditableTextFocused() {
     final primary = FocusManager.instance.primaryFocus;
-    if (primary == null || primary == _keyboardFocusNode) return false;
+    if (primary == null ||
+        primary == _keyboardFocusNode ||
+        primary == _displayFocusNode) {
+      return false;
+    }
     final ctx = primary.context;
     if (ctx == null) return false;
     if (ctx.widget is EditableText) return true;
@@ -1320,22 +1399,24 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.bottomRight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      (_subMode == CalculatorSubMode.scientific ||
-                              _subMode == CalculatorSubMode.programmer)
-                          ? _subModeDisplay
-                          : (calc.currentInput == '0'
-                                ? '0'
-                                : calc.currentInput),
-                      style: TextStyle(
-                        fontSize: 42,
-                        fontWeight: FontWeight.bold,
-                        color: onSurface,
-                      ),
-                    ),
+                  child: _buildEditableDisplay(
+                    calc: calc,
+                    text: (_subMode == CalculatorSubMode.scientific ||
+                            _subMode == CalculatorSubMode.programmer)
+                        ? _subModeDisplay
+                        : (calc.currentInput == '0' ? '0' : calc.currentInput),
+                    fontSize: (() {
+                      final len = ((_subMode == CalculatorSubMode.scientific ||
+                                  _subMode == CalculatorSubMode.programmer)
+                              ? _subModeDisplay
+                              : calc.currentInput)
+                          .length;
+                      if (len > 14) return 26.0;
+                      if (len > 10) return 32.0;
+                      return 42.0;
+                    })(),
+                    color: onSurface,
+                    centerWhenShort: true,
                   ),
                 ),
               ],
@@ -1351,15 +1432,15 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     letterSpacing: 0.6,
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  (_subMode == CalculatorSubMode.scientific ||
-                          _subMode == CalculatorSubMode.programmer)
-                      ? _subModeDisplay
-                      : (calc.currentInput == '0' ? '0' : calc.currentInput),
-                  style: TextStyle(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildEditableDisplay(
+                    calc: calc,
+                    text: (_subMode == CalculatorSubMode.scientific ||
+                            _subMode == CalculatorSubMode.programmer)
+                        ? _subModeDisplay
+                        : (calc.currentInput == '0' ? '0' : calc.currentInput),
                     fontSize: isMobile ? 19 : 26,
-                    fontWeight: FontWeight.bold,
                     color: onSurface,
                   ),
                 ),
@@ -1863,17 +1944,14 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    calc.currentInput,
-                    style: TextStyle(
-                      fontSize: compact ? 20 : 24,
-                      fontWeight: FontWeight.bold,
-                      color: onSurface,
-                    ),
-                  ),
+                child: _buildEditableDisplay(
+                  calc: calc,
+                  text: (_subMode == CalculatorSubMode.scientific ||
+                          _subMode == CalculatorSubMode.programmer)
+                      ? _subModeDisplay
+                      : calc.currentInput,
+                  fontSize: compact ? 20 : 24,
+                  color: onSurface,
                 ),
               ),
             ],
@@ -2917,12 +2995,14 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   ) {
     if (_subMode == CalculatorSubMode.scientific || calc.showScientific) {
       return ScientificCalculatorPad(
+        cursorNotifier: _subModeCursor,
         onDisplayChanged: (val) => setState(() => _subModeDisplay = val),
         onResultCommitted: (val) => calc.commitComputedValue(val),
       );
     }
     if (_subMode == CalculatorSubMode.programmer) {
       return ProgrammerCalculatorPad(
+        cursorNotifier: _subModeCursor,
         onDisplayChanged: (val) => setState(() => _subModeDisplay = val),
         onResultCommitted: (val) => calc.commitComputedValue(val),
       );
@@ -3337,6 +3417,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         }
         setState(() {
           _subModeDisplay = '0';
+          _subModeCursor.value = null;
           switch (value) {
             case 'standard':
               _subMode = CalculatorSubMode.standard;

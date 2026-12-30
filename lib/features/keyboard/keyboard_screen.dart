@@ -5,8 +5,6 @@ import 'package:flutter/services.dart';
 
 enum KeyboardTheme { studioPro, cyberNeon, sunsetGlow, retroTypewriter }
 
-enum KeyboardCaseMode { none, uppercase, lowercase, titleCase }
-
 class KeyboardScreen extends StatefulWidget {
   const KeyboardScreen({super.key});
 
@@ -24,7 +22,6 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
   bool _isNumberMode = false;
   bool _isEmojiMode = false;
   final bool _soundEnabled = true;
-  KeyboardCaseMode _caseMode = KeyboardCaseMode.none;
   DateTime? _lastShiftTap;
   Timer? _backspaceTimer;
 
@@ -420,29 +417,8 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
       end = text.length;
     }
 
-    String effectiveText = textToInsert;
-    if (textToInsert != ' ' && textToInsert != '\n') {
-      switch (_caseMode) {
-        case KeyboardCaseMode.uppercase:
-          effectiveText = textToInsert.toUpperCase();
-          break;
-        case KeyboardCaseMode.lowercase:
-          effectiveText = textToInsert.toLowerCase();
-          break;
-        case KeyboardCaseMode.titleCase:
-          final isWordStart =
-              start == 0 || RegExp(r'\s').hasMatch(text[start - 1]);
-          effectiveText = isWordStart
-              ? textToInsert.toUpperCase()
-              : textToInsert.toLowerCase();
-          break;
-        case KeyboardCaseMode.none:
-          break;
-      }
-    }
-
-    final newText = text.replaceRange(start, end, effectiveText);
-    final newCursorPos = start + effectiveText.length;
+    final newText = text.replaceRange(start, end, textToInsert);
+    final newCursorPos = start + textToInsert.length;
 
     _isInternalTextInsertion = true;
     _textController.value = TextEditingValue(
@@ -457,8 +433,6 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
       setState(() {
         _isShift = false;
       });
-    } else if (_caseMode == KeyboardCaseMode.titleCase) {
-      setState(() {});
     }
 
     _textFocusNode.requestFocus();
@@ -522,13 +496,11 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
         now.difference(_lastShiftTap!) < const Duration(milliseconds: 320)) {
       // Double tap -> Caps Lock
       setState(() {
-        _caseMode = KeyboardCaseMode.none;
         _isCapsLock = !_isCapsLock;
         _isShift = _isCapsLock;
       });
     } else {
       setState(() {
-        _caseMode = KeyboardCaseMode.none;
         if (_isCapsLock) {
           _isCapsLock = false;
           _isShift = false;
@@ -558,69 +530,8 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
     });
   }
 
-  void _transformText(String Function(String) transform) {
-    final text = _textController.text;
-    if (text.isEmpty) return;
-    _textController.value = TextEditingValue(
-      text: transform(text),
-      selection: _textController.selection,
-    );
-  }
-
-  void _setCaseMode(KeyboardCaseMode mode) {
-    setState(() {
-      if (_caseMode == mode) {
-        _caseMode = KeyboardCaseMode.none;
-      } else {
-        _caseMode = mode;
-        _isShift = false;
-        _isCapsLock = false;
-      }
-    });
-
-    final text = _textController.text;
-    if (text.isNotEmpty) {
-      switch (mode) {
-        case KeyboardCaseMode.uppercase:
-          _transformText((t) => t.toUpperCase());
-          break;
-        case KeyboardCaseMode.lowercase:
-          _transformText((t) => t.toLowerCase());
-          break;
-        case KeyboardCaseMode.titleCase:
-          _transformText((t) {
-            return t
-                .split(' ')
-                .map((word) {
-                  if (word.isEmpty) return word;
-                  return word[0].toUpperCase() +
-                      word.substring(1).toLowerCase();
-                })
-                .join(' ');
-          });
-          break;
-        case KeyboardCaseMode.none:
-          break;
-      }
-    }
-    _textFocusNode.requestFocus();
-  }
-
   bool _shouldCapitalizeNextChar() {
-    switch (_caseMode) {
-      case KeyboardCaseMode.uppercase:
-        return true;
-      case KeyboardCaseMode.lowercase:
-        return false;
-      case KeyboardCaseMode.titleCase:
-        final text = _textController.text;
-        final sel = _textController.selection;
-        final pos = sel.start >= 0 ? sel.start : text.length;
-        if (pos == 0) return true;
-        return RegExp(r'\s').hasMatch(text[pos - 1]);
-      case KeyboardCaseMode.none:
-        return _isShift || _isCapsLock;
-    }
+    return _isShift || _isCapsLock;
   }
 
   void _clearText() {
@@ -1091,56 +1002,16 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
               ),
               border: Border(bottom: BorderSide(color: colors.editorBorder)),
             ),
-            child: LayoutBuilder(
-              builder: (context, toolbarConstraints) {
-                final isVeryNarrow = toolbarConstraints.maxWidth < 290;
-
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${_textController.text.length} chars',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-
-                    // Text Transform Tools
-                    Row(
-                      children: [
-                        _buildCaseButton(
-                          'AA',
-                          () => _setCaseMode(KeyboardCaseMode.uppercase),
-                          'UPPERCASE',
-                          isActive: _caseMode == KeyboardCaseMode.uppercase,
-                          accentColor: colors.accentColor,
-                          compact: isVeryNarrow,
-                        ),
-                        SizedBox(width: isVeryNarrow ? 3 : 5),
-                        _buildCaseButton(
-                          'aa',
-                          () => _setCaseMode(KeyboardCaseMode.lowercase),
-                          'lowercase',
-                          isActive: _caseMode == KeyboardCaseMode.lowercase,
-                          accentColor: colors.accentColor,
-                          compact: isVeryNarrow,
-                        ),
-                        SizedBox(width: isVeryNarrow ? 3 : 5),
-                        _buildCaseButton(
-                          'Aa',
-                          () => _setCaseMode(KeyboardCaseMode.titleCase),
-                          'Title Case',
-                          isActive: _caseMode == KeyboardCaseMode.titleCase,
-                          accentColor: colors.accentColor,
-                          compact: isVeryNarrow,
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${_textController.text.length} chars',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
 
@@ -1285,44 +1156,6 @@ class _KeyboardScreenState extends State<KeyboardScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildCaseButton(
-    String label,
-    VoidCallback onTap,
-    String tooltip, {
-    bool isActive = false,
-    Color accentColor = const Color(0xFF2563EB),
-    bool compact = false,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 6 : 8,
-            vertical: 4,
-          ),
-          decoration: BoxDecoration(
-            color: isActive ? accentColor : const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: isActive ? accentColor : const Color(0xFFE2E8F0),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: isActive ? Colors.white : const Color(0xFF475569),
-            ),
-          ),
-        ),
       ),
     );
   }

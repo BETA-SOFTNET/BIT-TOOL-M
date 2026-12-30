@@ -264,8 +264,7 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
     final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final calcProvider = _getCalculatorProvider(context);
-    final hasTapeTotal = calcProvider != null &&
-        (calcProvider.tapeEntries.isNotEmpty || calcProvider.runningTotal != 0);
+    final showTapeTotalSwitch = calcProvider != null;
 
     return Consumer<CurrencyConverterProvider>(
       builder: (context, provider, _) {
@@ -343,7 +342,7 @@ class _CurrencyConverterWidgetState extends State<CurrencyConverterWidget> {
                       ],
                     ),
                   ),
-                  if (hasTapeTotal) ...[
+                  if (showTapeTotalSwitch) ...[
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.only(

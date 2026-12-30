@@ -293,11 +293,12 @@ void main() {
 
       expect(find.text('Create New Contact'), findsOneWidget);
 
-      // Fill Name and Email
+      // Fill Name, Email, and Phone (all required)
       final textFields = find.byType(TextField);
-      // textFields: [0]=search, [1]=Full Name, [2]=Email, [3]=Phone, [4]=Company, [5]=Notes
+      // textFields: [0]=search, [1]=Full Name, [2]=Email, [3]=Phone
       await tester.enterText(textFields.at(1), 'Steve Rogers');
       await tester.enterText(textFields.at(2), 'steve@avengers.org');
+      await tester.enterText(textFields.at(3), '9876543210');
 
       // Submit Create Contact
       final submitBtn = find.widgetWithText(ElevatedButton, 'Create Contact');
@@ -309,6 +310,43 @@ void main() {
       expect(find.text('Contact created successfully.'), findsOneWidget);
       expect(find.text('Steve Rogers'), findsOneWidget);
     });
+
+    testWidgets(
+      'Create New Contact enforces required Email and Phone fields',
+      (WidgetTester tester) async {
+        mockService.mockContacts = [];
+        final provider = ContactsProvider(null, mockService, mockAuth);
+
+        await tester.pumpWidget(_wrapWithProviders(contactsProvider: provider));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('New Contact'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('FULL NAME *'), findsOneWidget);
+        expect(find.text('EMAIL ADDRESS *'), findsOneWidget);
+        expect(find.text('PHONE NUMBER *'), findsOneWidget);
+        expect(find.text('ROLE *'), findsOneWidget);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'e.g. John Doe'),
+          'Bruce Banner',
+        );
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Create Contact'));
+        await tester.pumpAndSettle();
+        expect(find.text('Email Address is required.'), findsOneWidget);
+        expect(mockService.createCalls, 0);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'john@example.com'),
+          'bruce@avengers.org',
+        );
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Create Contact'));
+        await tester.pumpAndSettle();
+        expect(find.text('Phone Number is required.'), findsOneWidget);
+        expect(mockService.createCalls, 0);
+      },
+    );
 
     testWidgets('clicking delete icon opens confirmation dialog and deletes contact', (
       WidgetTester tester,
@@ -391,6 +429,14 @@ void main() {
         await tester.enterText(
           find.widgetWithText(TextField, 'e.g. John Doe'),
           'Monica Raj',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'john@example.com'),
+          'monica@example.com',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, '10-digit number'),
+          '9876543210',
         );
 
         await tester.tap(find.byType(DropdownButtonFormField<String>));
