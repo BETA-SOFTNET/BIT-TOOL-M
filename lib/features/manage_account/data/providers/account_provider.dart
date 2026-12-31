@@ -50,7 +50,10 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
       );
       state = [
         for (int i = 0; i < state.length; i++)
-          if (i == existingIndex) updated else state[i].copyWith(isActive: false),
+          if (i == existingIndex)
+            updated
+          else
+            state[i].copyWith(isActive: false),
       ];
     } else {
       final newAcc = AccountModel(
@@ -88,19 +91,24 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
 
   Future<void> loadMailboxes([String? forceActiveEmail]) async {
     final activeAccountEmail = state
-        .firstWhere((a) => a.isActive && a.id != 'loading',
-            orElse: () => const AccountModel(
-                id: '', name: '', email: '', avatarColor: Color(0xFF195BAC)))
+        .firstWhere(
+          (a) => a.isActive && a.id != 'loading',
+          orElse: () => const AccountModel(
+            id: '',
+            name: '',
+            email: '',
+            avatarColor: Color(0xFF195BAC),
+          ),
+        )
         .email
         .trim()
         .toLowerCase();
 
-    final loggedInEmail = forceActiveEmail?.trim().toLowerCase() ??
+    final loggedInEmail =
+        forceActiveEmail?.trim().toLowerCase() ??
         (activeAccountEmail.isNotEmpty
             ? activeAccountEmail
-            : (await TokenService.getUserEmail() ?? '')
-                .trim()
-                .toLowerCase());
+            : (await TokenService.getUserEmail() ?? '').trim().toLowerCase());
     final savedRegistry = await TokenService.getSavedAccountsFromRegistry();
     final userProfile = await UserRepository.getProfile();
 
@@ -126,10 +134,12 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
                 ? userProfile.avatarUrl
                 : null);
 
-      final phone = cachedSettings['phoneNumber']?.toString() ??
+      final phone =
+          cachedSettings['phoneNumber']?.toString() ??
           cachedSettings['phone']?.toString() ??
           (isCurrentActive ? userProfile?.phone : null);
-      final recovery = cachedSettings['recoveryEmail']?.toString() ??
+      final recovery =
+          cachedSettings['recoveryEmail']?.toString() ??
           (isCurrentActive ? userProfile?.recoveryEmail : null);
       final dobStr = cachedSettings['dob']?.toString();
       final dob = dobStr != null ? DateTime.tryParse(dobStr) : null;
@@ -159,14 +169,17 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
     if (mergedList.isEmpty && loggedInEmail.isNotEmpty) {
       final name = await TokenService.getUserName() ?? 'User';
       final savedAvatar = await TokenService.getUserAvatar(loggedInEmail);
-      final cachedSettings = await TokenService.getUserSettings(loggedInEmail) ?? {};
+      final cachedSettings =
+          await TokenService.getUserSettings(loggedInEmail) ?? {};
       final avatar = (savedAvatar != null && savedAvatar.isNotEmpty)
           ? savedAvatar
           : userProfile?.avatarUrl;
-      final phone = cachedSettings['phoneNumber']?.toString() ??
+      final phone =
+          cachedSettings['phoneNumber']?.toString() ??
           cachedSettings['phone']?.toString() ??
           userProfile?.phone;
-      final recovery = cachedSettings['recoveryEmail']?.toString() ??
+      final recovery =
+          cachedSettings['recoveryEmail']?.toString() ??
           userProfile?.recoveryEmail;
       final dobStr = cachedSettings['dob']?.toString();
       final dob = dobStr != null ? DateTime.tryParse(dobStr) : null;
@@ -200,7 +213,11 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
     );
 
     if (currentActive.email.isNotEmpty &&
-        !mergedList.any((a) => a.email.trim().toLowerCase() == currentActive.email.trim().toLowerCase())) {
+        !mergedList.any(
+          (a) =>
+              a.email.trim().toLowerCase() ==
+              currentActive.email.trim().toLowerCase(),
+        )) {
       mergedList.insert(0, currentActive);
     }
 
@@ -210,7 +227,9 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
 
     if (mergedList.isNotEmpty) {
       final activeIndex = effectiveTargetEmail.isNotEmpty
-          ? mergedList.indexWhere((a) => a.email.trim().toLowerCase() == effectiveTargetEmail)
+          ? mergedList.indexWhere(
+              (a) => a.email.trim().toLowerCase() == effectiveTargetEmail,
+            )
           : 0;
 
       final resolvedIndex = activeIndex >= 0 ? activeIndex : 0;
@@ -260,7 +279,9 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
     final recEmail = cached?['recoveryEmail']?.toString();
     DateTime? dob;
     if (cached?['dob'] != null || cached?['birthday'] != null) {
-      dob = DateTime.tryParse((cached!['dob'] ?? cached['birthday']).toString());
+      dob = DateTime.tryParse(
+        (cached!['dob'] ?? cached['birthday']).toString(),
+      );
     }
     final name = (cached?['fullName'] ?? cached?['name'])?.toString();
 
@@ -278,7 +299,10 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
               ? recEmail
               : acc.recoveryEmail,
           dob: dob ?? acc.dob,
-          name: (name != null && name.isNotEmpty && (acc.name.isEmpty || acc.name == 'User'))
+          name:
+              (name != null &&
+                  name.isNotEmpty &&
+                  (acc.name.isEmpty || acc.name == 'User'))
               ? name
               : acc.name,
         );
@@ -344,9 +368,7 @@ class AccountsNotifier extends StateNotifier<List<AccountModel>> {
       }
     } else {
       // 3B. No other accounts exist! Clear tokens and navigate back
-      print(
-        '[ACCOUNT SIGN OUT] No remaining accounts. Clearing tokens.',
-      );
+      print('[ACCOUNT SIGN OUT] No remaining accounts. Clearing tokens.');
       ref.read(accountsProvider.notifier).clear();
       await AuthRepository.logout();
 
